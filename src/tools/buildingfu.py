@@ -1259,14 +1259,27 @@ def cathedral():
 
 
 def founded(build):
-  """A building as `build` makes it, with a plain stone foundation FOUNDATION deep under each of its footprint's rectangles, in the far and the near model."""
+  """A building as `build` makes it, with a plain stone foundation FOUNDATION deep under every upright face that stands on the ground (z = 0), in the far and the
+  near model: each wing, porch, portico, step and buttress has its own, flush with its own wall."""
   def make():
     far, near, rects = build()
-    for x0, y0, x1, y1 in rects:
-      corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-      for mesh in (far, near):
-        for i in range(4):
-          mesh.wall(corners[i], corners[(i + 1) % 4], -FOUNDATION, 0.0, "stone")
+    for mesh in (far, near):
+      seen = set()
+      for corners, normal, _ in list(mesh.faces):
+        if abs(normal[2]) > 1e-6:
+          continue
+        base = [p for p in corners if abs(p[2]) < 1e-6]
+        if len(base) < 2:
+          continue
+        p0, p1 = (base[0][0], base[0][1]), (base[1][0], base[1][1])
+        if math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 1e-3:
+          continue
+        if (p1[1] - p0[1]) * normal[0] - (p1[0] - p0[0]) * normal[1] < 0:  # wall() faces right of the way it runs
+          p0, p1 = p1, p0
+        key = tuple(round(v, 3) for v in (*p0, *p1))
+        if key not in seen:
+          seen.add(key)
+          mesh.wall(p0, p1, -FOUNDATION, 0.0, "stone")
     return far, near, rects
   return make
 
