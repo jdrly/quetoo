@@ -20,7 +20,10 @@ REACH = 160.0  # how far from its target a block may stand, in metres
 SIDE = 3.0  # the room about a block that no terrace takes
 SHORTEST = 30.0  # the shortest stretch of a street that a block stands along
 STEP = 4.0  # how far along a street each try moves
+MAX_FALL = 4.0  # the most that the ground may fall under a block, which its foundation (buildingfu.FOUNDATION) makes good
 FRONT = 2.0  # how much of the street's edge in front of a block must be free
+BACK = 80.0  # the nearest that the middles of two blocks stand, so that none stands back to back with another
+FALLBACK = ("bank", "government", "museum", "gothic-block", "hotel-de-ville")  # what a civic kind may stand as, where its own does not fit
 APART = 70.0  # the nearest that two targets of a place are to each other
 
 
@@ -68,12 +71,13 @@ def stand(grid, ground, segments, aims, bounds, rng):
   import math as m
   kinds = docksfu.models()
   out = []
+  placed = []
   segments = [s for s in segments if m.dist(*s) >= SHORTEST * 0.5]
   for tx, ty, name, place in aims:
     if not (bounds[0] <= tx < bounds[2] and bounds[1] <= ty < bounds[3]):
       continue
     near = [s for s in segments if _near(s, tx, ty, REACH + 40)]
-    tried = [variant(name, rng)] + [variant(k, rng) for k in ("bank", "government", "museum", "gothic-block", "hotel-de-ville") if k != name]
+    tried = [variant(name, rng)] + ([variant(k, rng) for k in FALLBACK if k != name] if name in FALLBACK else [])
     for kind in tried:
       best = None
       bx0, by0, bx1, by1 = kinds[kind]["box"]
@@ -89,9 +93,15 @@ def stand(grid, ground, segments, aims, bounds, rng):
               start = (p[0] + along[0] * t + away[0] * setback, p[1] + along[1] * t + away[1] * setback)
               centre = (start[0] + along[0] * long / 2 + away[0] * depth / 2, start[1] + along[1] * long / 2 + away[1] * depth / 2)
               d = m.dist(centre, (tx, ty))
-              if d > REACH or (best is not None and d >= best[0]):
+              if d > REACH or (best is not None and d >= best[0]) or any(m.dist(centre, o) < BACK for o in placed):
                 continue
               if grid.clear((start[0] - along[0] * SIDE - away[0] * FRONT, start[1] - along[1] * SIDE - away[1] * FRONT), along, away, long + 2 * SIDE, depth + SIDE + FRONT):
+                rectangle = [start, (start[0] + along[0] * long, start[1] + along[1] * long),
+                             (start[0] + along[0] * long + away[0] * depth, start[1] + along[1] * long + away[1] * depth),
+                             (start[0] + away[0] * depth, start[1] + away[1] * depth)]
+                high, low = ground.highest(rectangle), ground.lowest(rectangle)
+                if high is None or low is None or high - low > MAX_FALL:  # the foundation goes no deeper: another frontage
+                  continue
                 best = (d, start, along, away, setback)
                 break
             t += STEP
@@ -115,6 +125,7 @@ def stand(grid, ground, segments, aims, bounds, rng):
       grid.take((start[0] - along[0] * SIDE - away[0] * setback, start[1] - along[1] * SIDE - away[1] * setback), along, away, long + 2 * SIDE, depth + SIDE + setback)  # out to the street's middle: a forecourt, no terrace in front
       rects = [[world(r[0], r[1]), world(r[2], r[1]), world(r[2], r[3]), world(r[0], r[3])] for r in kinds[kind]["rects"]]
       out.append((kind, ox, oy, low, turn, way, rects))
+      placed.append(centre)
       break
   return out
 

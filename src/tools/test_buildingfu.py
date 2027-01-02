@@ -21,7 +21,7 @@ class BuildingfuTest(unittest.TestCase):
     mesh = buildingfu.Mesh()
     mesh.wall((0.0, 0.0), (0.5, 0.0), 0, 4, "arch")
     (corners, normal, uvs), = mesh.faces
-    self.assertAlmostEqual(uvs[1][0] - uvs[0][0], 0.5 / 64)
+    self.assertAlmostEqual(uvs[1][0] - uvs[0][0], 0.5 / 64, delta=buildingfu.INSET / 64)  # cropped to its width, its ends kept off the band's edge
 
   def test_a_wall_ends_where_it_ends_whatever_the_bay(self):
     mesh = buildingfu.Mesh()

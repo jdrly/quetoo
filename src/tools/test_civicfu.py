@@ -23,6 +23,9 @@ class Ground:
   def highest(self, corners):
     return 5.0
 
+  def lowest(self, corners):
+    return 3.0
+
 
 class CivicTest(unittest.TestCase):
   def test_targets_are_the_same_each_time_and_apart_in_each_place(self):
@@ -55,6 +58,29 @@ class CivicTest(unittest.TestCase):
     segments = [((-200.0, 0.0), (200.0, 0.0))]
     self.assertEqual(civicfu.stand(Grid(), Ground(), segments, [(0.0, 20.0, "bank", "A")], (1000, 1000, 2000, 2000), random.Random(1)), [])
     self.assertEqual(civicfu.stand(Grid(), Ground(), segments, [(0.0, 900.0, "bank", "A")], (-500, -500, 1000, 1000), random.Random(1)), [])
+
+  def test_no_block_stands_where_the_ground_falls_further_than_its_foundation(self):
+    class Steep(Ground):
+      def lowest(self, corners):
+        return 0.0
+    segments = [((-200.0, 0.0), (200.0, 0.0))]
+    self.assertEqual(civicfu.stand(Grid(), Steep(), segments, [(0.0, 20.0, "bank", "A")], (-500, -500, 500, 500), random.Random(1)), [])
+
+  def test_every_upright_face_on_the_ground_has_its_own_foundation(self):
+    import buildingfu
+
+    def base(corners, z):
+      return sorted((round(p[0], 2), round(p[1], 2)) for p in corners if abs(p[2] - z) < 1e-6)
+
+    for name in ("bank", "barracks", "factory", "cathedral", "government", "museum", "gothic-block", "hotel-de-ville"):
+      far, near, rects = buildingfu.BUILDINGS[name]()
+      for mesh in (far, near):
+        sunk = [base(c, 0.0) for c, n, _ in mesh.faces if abs(n[2]) < 1e-6 and min(p[2] for p in c) < -1e-6]
+        for corners, normal, _ in mesh.faces:
+          if abs(normal[2]) < 1e-6 and min(p[2] for p in corners) > -1e-6 and len(base(corners, 0.0)) >= 2:
+            edge = base(corners, 0.0)
+            self.assertTrue(any(len(s) >= 2 and all(abs(s[i][k] - edge[j][k]) < 0.05 for k in (0, 1) for i, j in ((0, 0), (-1, -1))) for s in sunk),
+                            "%s has a wall on the ground with no foundation flush with it: %s" % (name, edge))
 
   def test_every_design_is_in_the_set(self):
     known = docksfu.models()

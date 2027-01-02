@@ -20,6 +20,8 @@ from toolcommon import write_texture
 import londonfu
 
 K = 64  # texels to the metre
+INSET = 0.12  # how far in from a band's edge its texture coordinates stay, in metres
+FOUNDATION = 4.0  # how deep below its floor a large building's plain foundation goes, in metres
 WIDTH, TALL = 4096, 12288  # the atlas, 64 m by 192 m: two columns of 32 m
 COLUMN = 32.0
 SHARED = "mapobjects/streets/buildings"
@@ -63,6 +65,8 @@ BANDS = {
 def uv(band, along, up):
   """The atlas's coordinates of a point `along` a band's 32 m and `up` its height, in metres from its bottom left."""
   column, top, high, _ = BANDS[band]
+  along = min(max(along, INSET), COLUMN - INSET)  # kept off the strip's edge, where the next strip's texels bleed in at a distance
+  up = min(max(up, INSET), high - INSET)
   return ((column * COLUMN + along) / (WIDTH / K), (top + high - up) / (TALL / K))
 
 
@@ -1198,13 +1202,13 @@ def dormer(near, cx, y, z, sign):
 
 def hotel_de_ville():
   far, near = Mesh(), Mesh()
-  L, D, H = 38.4, 16.0, 12.2
+  L, D, H = 38.4, 16.0, 16.0
   x0, x1, y0, y1 = -L / 2, L / 2, -D / 2, D / 2
-  far.wall((x0, y0), (x1, y0), 0, H, "bank")
-  far.wall((x1, y1), (x0, y1), 0, H, "bank")
-  far.wall((x1, y0), (x1, y1), 0, H, "bank")
-  far.wall((x0, y1), (x0, y0), 0, H, "bank")
-  far.roof(x0, y0, x1, y1, H, 7.0, "mansard", "bank")
+  facade(far, (x0, y0), (x1, y0), 0, H, "grand_w")
+  facade(far, (x1, y1), (x0, y1), 0, H, "grand_w")
+  facade(far, (x1, y0), (x1, y1), 0, H, "grand_w")
+  facade(far, (x0, y1), (x0, y0), 0, H, "grand_w")
+  far.roof(x0, y0, x1, y1, H, 7.0, "mansard", "stone")
   tx, ty = -3.2, y0 + 3.2
   far.box(tx, ty, tx + 6.4, ty + 6.4, H, H + 10.0, "stone", sides="sewn")
   far.box(tx, ty, tx + 6.4, ty + 6.4, H + 10.0, H + 14.0, "clock")
@@ -1254,9 +1258,36 @@ def cathedral():
   return far, near, [(x0, y0, x1, y1), (tx0, wy0, tx1, wy1)]
 
 
+def founded(build):
+  """A building as `build` makes it, with a plain stone foundation FOUNDATION deep under every upright face that stands on the ground (z = 0), in the far and the
+  near model: each wing, porch, portico, step and buttress has its own, flush with its own wall."""
+  def make():
+    far, near, rects = build()
+    for mesh in (far, near):
+      seen = set()
+      for corners, normal, _ in list(mesh.faces):
+        if abs(normal[2]) > 1e-6:
+          continue
+        base = [p for p in corners if abs(p[2]) < 1e-6]
+        if len(base) < 2:
+          continue
+        p0, p1 = (base[0][0], base[0][1]), (base[1][0], base[1][1])
+        if math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 1e-3:
+          continue
+        if (p1[1] - p0[1]) * normal[0] - (p1[0] - p0[0]) * normal[1] < 0:  # wall() faces right of the way it runs
+          p0, p1 = p1, p0
+        key = tuple(round(v, 3) for v in (*p0, *p1))
+        if key not in seen:
+          seen.add(key)
+          mesh.wall(p0, p1, -FOUNDATION, 0.0, "stone")
+    return far, near, rects
+  return make
+
+
 BUILDINGS = {"warehouse": warehouse, "warehouse-red": lambda: warehouse("_r"), "warehouse-low": warehouse_low, "warehouse-low-y": lambda: warehouse_low(""), "factory": factory, "mill": mill, "boiler-house": boiler_house, "gasholder": gasholder,
              "goods-shed": goods_shed, "barracks": barracks, **VARIANTS,
              "hotel-de-ville": hotel_de_ville, "cathedral": cathedral}
+BUILDINGS = {name: founded(build) for name, build in BUILDINGS.items()}
 
 
 
