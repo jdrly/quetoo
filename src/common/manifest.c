@@ -183,13 +183,25 @@ int32_t Manifest_WriteFile(const char *path, HashTable *manifest) {
 
 	const char **keys = Manifest_SortedKeys(manifest);
 
+	bool ok = true;
 	for (size_t k = 0; k < manifest->count; k++) {
 		const ManifestEntry *entry = $(manifest, get, (void *) keys[k]);
-		fprintf(file, "%s %" PRId64 " %s\n", entry->hash, entry->size, entry->path);
+		if (fprintf(file, "%s %" PRId64 " %s\n", entry->hash, entry->size, entry->path) < 0) {
+			ok = false;
+			break;
+		}
 	}
 
 	Mem_Free(keys);
-	fclose(file);
+
+	if (fclose(file) != 0) {
+		ok = false;
+	}
+
+	if (!ok) {
+		Com_Warn("Failed to write %s\n", path);
+		return -1;
+	}
 
 	return (int32_t) manifest->count;
 }

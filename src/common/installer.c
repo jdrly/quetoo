@@ -21,6 +21,7 @@
 
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_mutex.h>
+#include <SDL3/SDL_timer.h>
 
 
 #include "manifest.h"
@@ -834,6 +835,84 @@ static void Installer_CompareEntry(const HashTable *table, ident key, ident valu
   }
 }
 
+static void Installer_ClearManifests(void) {
+
+  Manifest_Free(module.remoteManifest);
+  module.remoteManifest = NULL;
+
+  Manifest_Free(module.localManifest);
+  module.localManifest = NULL;
+}
+
+static void Installer_MergeCurrentEntry(const HashTable *table, ident key, ident value, ident data) {
+  ManifestEntry *re = value;
+  if (re->status != ENTRY_CURRENT) {
+    return;
+  }
+
+  HashTable *checkpoint = data;
+  ManifestEntry *existing = $(checkpoint, get, re->path);
+  if (existing) {
+    Str_Copy(existing->hash, re->hash, sizeof(existing->hash));
+    existing->size = re->size;
+    existing->status = ENTRY_CURRENT;
+  } else {
+    ManifestEntry *copy = Mem_Malloc(sizeof(*copy));
+    *copy = *re;
+    $(checkpoint, set, copy->path, copy);
+  }
+}
+
+/**
+ * @brief Writes a partial manifest checkpoint for `game` under `dataDir` after an interrupted or
+ * failed data sync, without pruning stale files.
+ * @details Skips checkpointing game 0 (`default`) when `module.localManifest` is absent (a fresh
+ * install that fell back from the release archives), so the next launch still attempts the archive
+ * install instead of fetching every file singly. Secondary games (`module.game > 0`, e.g. `ctf`)
+ * sync file by file and checkpoint even on their first sync. Writes to a temporary file and
+ * renames it into place so a failed write leaves any existing manifest intact.
+ */
+static void Installer_CommitPartialToDir(const char *dataDir, const char *game) {
+
+  if (module.remoteManifest && (module.localManifest || module.game > 0)) {
+    HashTable *checkpoint = module.localManifest;
+    if (!checkpoint) {
+      checkpoint = Manifest_Alloc();
+      module.localManifest = checkpoint;
+    }
+
+    $(module.remoteManifest, enumerate, Installer_MergeCurrentEntry, checkpoint);
+
+    if (checkpoint->count > 0) {
+      char dir[MAX_OS_PATH];
+      Str_Format(dir, sizeof(dir), "%s/%s", dataDir, game);
+      SDL_CreateDirectory(dir);
+
+      char mfPath[MAX_OS_PATH], tmpPath[MAX_OS_PATH];
+      Str_Format(mfPath, sizeof(mfPath), "%s/manifest.mf", dir);
+      Str_Format(tmpPath, sizeof(tmpPath), "%s/manifest.tmp", dir);
+
+      if (Manifest_WriteFile(tmpPath, checkpoint) < 0) {
+        SDL_RemovePath(tmpPath);
+      } else if (!SDL_RenamePath(tmpPath, mfPath)) {
+        Com_Warn("Failed to write %s: %s\n", mfPath, SDL_GetError());
+        SDL_RemovePath(tmpPath);
+      }
+    }
+  }
+
+  Installer_ClearManifests();
+}
+
+/**
+ * @brief Persists progress from an interrupted or failed data sync so the next launch resumes
+ * instead of re-downloading completed files.
+ * @details Must be called from the module thread without holding the mutex.
+ */
+static void Installer_CommitPartial(void) {
+  Installer_CommitPartialToDir(Fs_DataDir(), Installer_Game());
+}
+
 static void Installer_Commit(void) {
 
   if (module.localManifest) {
@@ -849,6 +928,86 @@ static void Installer_Commit(void) {
     Manifest_Free(module.remoteManifest);
     module.remoteManifest = NULL;
   }
+}
+
+/**
+ * @brief Performs a single HTTP GET request for `Installer_GetWithRetry`.
+ * @return The HTTP status code, or 0 on transport failure or cancellation.
+ */
+typedef int32_t (*InstallerGetFunc)(const char *url, Data **data, void *context);
+
+/**
+ * @return True if `status` is a transient transport or HTTP failure worth retrying.
+ */
+static bool Installer_IsRetryableStatus(int32_t status) {
+  return status == 0 || status == 429 || (status >= 500 && status < 600);
+}
+
+/**
+ * @brief Waits up to `delayMs` milliseconds before retrying a download, waking early if
+ * `INSTALLER_DOWNLOADING_DATA` is no longer active.
+ * @return True if `INSTALLER_DOWNLOADING_DATA` is still active after waiting.
+ */
+static bool Installer_WaitRetry(uint32_t delayMs) {
+
+  SDL_LockMutex(module.mutex);
+
+  const uint64_t deadline = SDL_GetTicks() + delayMs;
+  while (module.status.state == INSTALLER_DOWNLOADING_DATA) {
+    const uint64_t now = SDL_GetTicks();
+    if (now >= deadline) {
+      break;
+    }
+    SDL_WaitConditionTimeout(module.condition, module.mutex, (int32_t) (deadline - now));
+  }
+
+  const bool active = module.status.state == INSTALLER_DOWNLOADING_DATA;
+  SDL_UnlockMutex(module.mutex);
+
+  return active;
+}
+
+/**
+ * @brief Fetches `url` via `get`, retrying transient failures with progressive backoff while
+ * `INSTALLER_DOWNLOADING_DATA` remains active.
+ * @return The final HTTP status code (200 with non-NULL `*data` on success).
+ */
+static int32_t Installer_GetWithRetry(const char *url, InstallerGetFunc get, void *context,
+                                      Data **data) {
+
+  static const uint32_t delays[] = { 250, 750 };
+  const size_t maxAttempts = 1 + lengthof(delays);
+
+  int32_t status = 0;
+
+  for (size_t attempt = 0; attempt < maxAttempts; attempt++) {
+
+    *data = NULL;
+    status = get(url, data, context);
+    if (status == 200 && *data) {
+      return status;
+    }
+
+    release(*data);
+    *data = NULL;
+
+    if (!Installer_IsRetryableStatus(status) || attempt + 1 >= maxAttempts) {
+      break;
+    }
+
+    if (!Installer_WaitRetry(delays[attempt])) {
+      return 0;
+    }
+
+    Com_Debug(DEBUG_INSTALLER, "Retrying %s after HTTP %d (attempt %zu/%zu)\n",
+              url, status, attempt + 2, maxAttempts);
+  }
+
+  return status;
+}
+
+static int32_t Installer_RestGet(const char *url, Data **data, void *context) {
+  return $(module.restClient, get, url, NULL, data);
 }
 
 /**
@@ -876,9 +1035,14 @@ static bool Installer_DownloadFile(const ManifestEntry *entry) {
 
   Data *data = NULL;
 
-  const int32_t status = $(module.restClient, get, url, NULL, &data);
-  if (status != 200) {
-    Com_Warn("Downloading %s failed: HTTP %d\n", url, status);
+  const int32_t status = Installer_GetWithRetry(url, Installer_RestGet, NULL, &data);
+  if (status != 200 || !data) {
+    SDL_LockMutex(module.mutex);
+    const bool active = module.status.state == INSTALLER_DOWNLOADING_DATA;
+    SDL_UnlockMutex(module.mutex);
+    if (active) {
+      Com_Warn("Downloading %s failed: HTTP %d\n", url, status);
+    }
     release(data);
     return false;
   }
@@ -913,9 +1077,9 @@ static bool Installer_DownloadFile(const ManifestEntry *entry) {
   }
 
   const size_t written = fwrite(data->bytes, 1, data->length, f);
-  fclose(f);
+  const int closed = fclose(f);
 
-  if (written != data->length) {
+  if (written != data->length || closed != 0) {
     Com_Warn("Failed to write %s: %zu of %zu bytes\n", path, written, data->length);
     release(data);
     return false;
@@ -1094,6 +1258,7 @@ static int Installer_DownloadThread(void *unused) {
     } else if (in->state == INSTALLER_DOWNLOADING_DATA) {
       in->state = INSTALLER_ERROR;
       Str_Format(in->error, sizeof(in->error), "Download failed: %s", entry->path);
+      SDL_BroadcastCondition(module.condition);
     }
 
     SDL_UnlockMutex(module.mutex);
@@ -1278,10 +1443,16 @@ static int Installer_Thread(void *unused) {
         Fs_SetSearchPath(searchPath);
         release(searchPath);
         SDL_LockMutex(module.mutex);
-        if (in->state == INSTALLER_DOWNLOADING_DATA) {
+        const bool complete = in->state == INSTALLER_DOWNLOADING_DATA;
+        const int32_t filesDone = in->filesDone;
+        if (complete) {
           in->state = INSTALLER_COMMITTING_DATA;
         }
         SDL_UnlockMutex(module.mutex);
+
+        if (!complete && filesDone > 0) {
+          Installer_CommitPartial();
+        }
       }
         break;
 
@@ -1771,6 +1942,8 @@ static void Installer_Stop(void) {
   SDL_WaitThread(module.thread, NULL);
   module.thread = NULL;
 
+  Installer_ClearManifests();
+
   module.restClient = release(module.restClient);
 
   SDL_DestroyCondition(module.condition);
@@ -1845,10 +2018,6 @@ void Installer_Shutdown(void) {
     Installer_Stop();
   }
 
-  Manifest_Free(module.remoteManifest);
-  module.remoteManifest = NULL;
-
-  Manifest_Free(module.localManifest);
-  module.localManifest = NULL;
+  Installer_ClearManifests();
 }
 
