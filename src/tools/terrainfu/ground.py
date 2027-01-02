@@ -1444,7 +1444,7 @@ def kept_mask(boxes, size, pixels: int):
 
 UNWINDOWED = ()
 # what paints no detail map, though it runs on windows: London's ground has its own fine relief
-NO_DETAIL_MAP = ("london",)
+NO_DETAIL_MAP = ()
 
 
 def unwindowed(preset: dict):

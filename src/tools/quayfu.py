@@ -196,7 +196,7 @@ def main(argv=None):
       for name, (rgba, _) in layers.items():
         Image.fromarray(rgba).save(os.path.join(a.preview, name + ".png"))
       return 0
-    order = [DOCK_ROAD, "quay", "heightmap-docks", "water-docks", "water-docks-erase"]
+    order = [DOCK_ROAD, "roads-docks-clear", "quay", "heightmap-docks", "water-docks", "water-docks-erase"]
     xcf.add_layers(stripped, a.xcf, [(n, layers[n][0], layers[n][1]) for n in order], directory=work, remove=[])
   return 0
 

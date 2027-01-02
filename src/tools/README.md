@@ -65,6 +65,7 @@ what they cannot find there.
 - `blockfu.py`: stand a town's street blocks as solid blocks, one brush each, for a town too large to build house by house
 - `bridgefu.py`: stand the decks that carry a map's roads over its rivers, from its bridges file
 - `buildingfu.py`: draw the warehouses, works and public buildings of a city, and the sheet of walls and roofs they wear
+- `civicfu.py`: stand a city's banks, government offices, museums and gothic halls on its streets' frontages, before the terraces; londonfu's `--civic` uses it
 - `docksfu.py`: say where a city's docks are, and stand warehouses and works along their water; londonfu's `--docks` uses it
 - `quayfu.py`: add the dock layers to a map's XCF: straight basins, their quays and the roads cleared for them
 - `londonfu.py`: build London house by house, as a list of terraces that the aces client game draws

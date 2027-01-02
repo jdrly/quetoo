@@ -11,10 +11,12 @@ EXTRA_DIST = \
 	test_aces_traffic.py \
 	blockfu.py \
 	buildingfu.py \
+	civicfu.py \
 	docksfu.py \
 	quayfu.py \
 	londonfu.py \
 	test_buildingfu.py \
+	test_civicfu.py \
 	test_docksfu.py \
 	test_londonfu.py \
 	brushfu.py \

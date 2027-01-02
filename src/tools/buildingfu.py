@@ -20,7 +20,7 @@ from toolcommon import write_texture
 import londonfu
 
 K = 64  # texels to the metre
-WIDTH, TALL = 4096, 10240  # the atlas, 64 m by 160 m: two columns of 32 m
+WIDTH, TALL = 4096, 12288  # the atlas, 64 m by 192 m: two columns of 32 m
 COLUMN = 32.0
 SHARED = "mapobjects/streets/buildings"
 STOREY = {"arch": 3.6, "door": 3.6, "mill": 4.0, "plain": 4.0, "barracks": 3.8, "bank": 4.0, "gothic": 4.0, "cathedral": 24.0, "frame": 4.0}
@@ -51,6 +51,12 @@ BANDS = {
   "iron": (1, 120.0, 8.0, 1.0),
   "dormer": (1, 128.0, 4.0, 3.2),
   "tile": (1, 132.0, 12.0, 0.3),
+  "grand": (0, 144.0, 16.0, 6.4),  # a classical front of five bays, 16 m of canvas to be stretched over a taller wall: grey Portland stone
+  "grand_w": (0, 160.0, 16.0, 6.4),  # the same in warmer, sootier stone
+  "spire": (0, 176.0, 16.0, 4.0),  # a gothic front in stone, eight bays of lancets (soot-grey)
+  "spire_w": (1, 144.0, 16.0, 4.0),  # the same in warm stone
+  "spire_d": (1, 160.0, 16.0, 4.0),  # the same in dark, red-brown stone
+  "copper": (1, 176.0, 16.0, 1.0),  # weathered copper, green, in standing seams, for domes and spires
 }
 
 
@@ -393,7 +399,7 @@ class Atlas:
     self.height[rows, cols] = np.where(edge, -0.01 - rusticated, 0.003)
     self.shine[rows, cols] = np.array(londonfu.STONE, np.float32)
 
-  def slates(self, band, x, y, w, h, base, course=0.22, length=0.3):
+  def slates(self, band, x, y, w, h, base, course=0.22, length=0.3, spread=(0.78, 1.18)):
     """Courses of slates over a rectangle, each its own dark grey-blue, with their lower edges shadowed."""
     np = self.np
     rows, cols = self.cells(band, x, y, w, h)
@@ -403,7 +409,7 @@ class Atlas:
     xx = (np.arange(pw) + (cols.start % (cl * 2)))[None, :]
     row = yy // ch
     col = (xx + (row % 2) * (cl // 2)) // cl
-    table = self.nprng.uniform(0.78, 1.18, (int(row.max()) + 2, int(col.max()) + 2)).astype(np.float32)
+    table = self.nprng.uniform(spread[0], spread[1], (int(row.max()) + 2, int(col.max()) + 2)).astype(np.float32)
     within = (yy % ch) / ch
     tone = np.array(base, np.float32)[None, None, :] * (table[row, col] * (0.74 + 0.26 * within))[..., None]
     tone[..., 2] *= 1.08
@@ -531,7 +537,7 @@ def paint_plain(a, band="plain", brick="yellow"):
 
 
 def paint_cornice(a):
-  a.ashlar("cornice", 0, 0, COLUMN, 2.0, STONE["pale"])
+  a.ashlar("cornice", 0, 0, COLUMN, 2.0, (140, 136, 126))
   a.rect("cornice", 0, 1.7, COLUMN, 0.3, (214, 208, 190), 0.08, snow=0.9, gloss=londonfu.STONE)
   for b in range(40):
     a.rect("cornice", b * 0.8 + 0.2, 0.7, 0.3, 0.8, (186, 178, 158), 0.05)
@@ -552,7 +558,17 @@ def paint_glass(a):
 
 
 def paint_slate(a):
-  a.slates("slate", 0, 0, COLUMN, 12.0, SLATE_TONE)
+  a.slates("slate", 0, 0, COLUMN, 12.0, (62, 70, 96), course=0.16, length=0.22, spread=(0.9, 1.1))
+
+
+def paint_copper(a):
+  """Weathered copper: verdigris green, in standing seams 0.5 m apart, paler in streaks where rain runs."""
+  a.rect("copper", 0, 0, COLUMN, 16.0, (92, 142, 124), 0.0, gloss=londonfu.LEAD)
+  for i in range(int(COLUMN / 0.5)):
+    a.rect("copper", i * 0.5, 0, 0.04, 16.0, (66, 108, 96), 0.02)
+    a.shade("copper", i * 0.5 + 0.05, 0, 0.45, 16.0, a.rng.uniform(0.86, 1.12))
+  rows, cols = a.cells("copper", 0, 0, COLUMN, 16.0)
+  a.snow[rows, cols] = 0.9
 
 
 def paint_mansard(a):
@@ -664,7 +680,7 @@ def paint_frame(a):
 
 
 def paint_stone(a):
-  a.ashlar("stone", 0, 0, COLUMN, 10.0, STONE["pale"], course=0.36, length=0.72)
+  a.ashlar("stone", 0, 0, COLUMN, 10.0, (132, 128, 120), course=0.36, length=0.72)
   for b in range(5):
     glass(a, "stone", b * 6.4 + 2.8, 3.0, 0.8, 2.6, rows=6, cols=1)
   a.rect("stone", 0, 9.6, COLUMN, 0.4, (214, 208, 190), 0.07, snow=0.9)
@@ -741,9 +757,67 @@ def paint_gable(a):
   a.shape("gable", cx - r - 0.3, cy - r - 0.3, 2 * r + 0.6, 2 * r + 0.6, spokes, colour=(196, 190, 174), lift=0.04)
 
 
+def soot(a, band, rows, strength=0.22):
+  """Rain-washed soot: dark streaks running down from the top of a band's canvas, more under ledges."""
+  np = a.np
+  r, c = a.cells(band, 0, 0, COLUMN, BANDS[band][2])
+  h, w = r.stop - r.start, c.stop - c.start
+  streak = np.repeat(a.nprng.uniform(0.2, 1.0, (1, w // 16 + 2)).astype(np.float32), 16, axis=1)[:, :w]
+  down = np.linspace(1.0, 0.35, h)[:, None]
+  a.colour[r, c] *= (1 - strength * streak * down)[..., None]
+
+
+def paint_grand(a, band="grand", tone=(118, 116, 110), ledge=(158, 154, 144)):
+  """A classical front in 16 m of canvas: rusticated base with arched windows, a string course, tall windows with pediments between pilasters, a
+  smaller row above, and a deep cornice with modillions. Five bays of 6.4 m."""
+  bay = 6.4
+  a.ashlar(band, 0, 0, COLUMN, 16.0, tone, course=0.4, length=0.9, spread=0.09)
+  a.ashlar(band, 0, 0, COLUMN, 4.4, tone, course=0.8, length=1.4, rusticated=0.03, spread=0.1)
+  for b in range(5):
+    x0 = b * bay
+    cx = x0 + bay / 2
+    arched(a, band, cx - 1.0, 0.6, 2.0, 3.2, ledge)
+    glass(a, band, cx - 1.1, 5.2, 2.2, 4.4, rows=8, cols=2)
+    a.rect(band, cx - 1.35, 9.6, 2.7, 0.35, ledge, 0.08, snow=0.9, gloss=londonfu.STONE)
+    a.shape(band, cx - 1.5, 9.9, 3.0, 0.9, lambda d, k, _: d.polygon([(0, 0.9 * k), (1.5 * k, 0), (3.0 * k, 0.9 * k)], fill=255), colour=ledge, lift=0.08, snow=0.9)
+    glass(a, band, cx - 0.85, 11.0, 1.7, 2.3, rows=5, cols=2)
+    a.rect(band, cx - 1.05, 13.3, 2.1, 0.22, ledge, 0.06, snow=0.9, gloss=londonfu.STONE)
+    a.rect(band, x0 - 0.02, 4.4, 0.62, 9.6, ledge, 0.07)  # the pilasters
+    a.rect(band, x0 + bay - 0.6, 4.4, 0.62, 9.6, ledge, 0.07)
+  a.rect(band, 0, 4.3, COLUMN, 0.22, ledge, 0.07, snow=0.95, gloss=londonfu.STONE)
+  a.rect(band, 0, 14.0, COLUMN, 0.5, ledge, 0.10, snow=0.9, gloss=londonfu.STONE)
+  a.rect(band, 0, 14.5, COLUMN, 1.5, (tone[0] * 0.92, tone[1] * 0.92, tone[2] * 0.92), 0.05)
+  for m in range(int(COLUMN / 0.6)):
+    a.rect(band, m * 0.6 + 0.15, 14.6, 0.3, 0.7, (tone[0] * 0.72, tone[1] * 0.72, tone[2] * 0.72), 0.09)
+  a.rect(band, 0, 15.6, COLUMN, 0.4, ledge, 0.12, snow=0.9, gloss=londonfu.STONE)
+  soot(a, band, 16.0, 0.4)
+
+
+def paint_spire(a, band="spire", tone=(110, 108, 102), surround=(150, 146, 136), dark=False):
+  """A gothic front of stone in 16 m: a plinth, three rows of lancets between buttress strips, a string course of each storey, and a parapet of
+  quatrefoils. Eight bays of 4 m."""
+  bay = 4.0
+  a.ashlar(band, 0, 0, COLUMN, 16.0, tone, course=0.36, length=0.8, spread=0.1)
+  for b in range(8):
+    cx = b * bay + bay / 2
+    pointed(a, band, cx - 0.6, 0.9, 1.2, 3.2, surround, tracery=False)
+    pointed(a, band, cx - 0.6, 4.9, 1.2, 3.4, surround, tracery=True)
+    pointed(a, band, cx - 0.5, 9.3, 1.0, 3.0, surround, tracery=True)
+    a.rect(band, b * bay - 0.2, 0, 0.4, 14.0, surround, 0.06)
+  for y in (4.2, 8.6, 13.0):
+    a.rect(band, 0, y, COLUMN, 0.16, surround, 0.05, snow=0.95, gloss=londonfu.STONE)
+  a.rect(band, 0, 14.0, COLUMN, 2.0, (tone[0] * 0.9, tone[1] * 0.9, tone[2] * 0.9), 0.02)
+  for b in range(16):
+    a.shape(band, b * 2.0 + 0.5, 14.5, 1.0, 1.0, lambda d, k, _: d.ellipse([0, 0, 1.0 * k, 1.0 * k], fill=255), colour=(60, 58, 56), lift=-0.08)
+  a.rect(band, 0, 15.7, COLUMN, 0.3, surround, 0.1, snow=0.9, gloss=londonfu.STONE)
+  soot(a, band, 16.0, 0.3)
+
+
+
 PAINTERS = [paint_arch, lambda a: paint_arch(a, "arch_r", "red"), paint_door, lambda a: paint_door(a, "door_r", "red"), paint_mill, paint_plain,
             lambda a: paint_plain(a, "plain_r", "red"), lambda a: paint_plain(a, "plain_b", "brown"), paint_lead, paint_iron, paint_gable, paint_tile, paint_dormer, paint_cornice, paint_glass, paint_slate, paint_mansard, paint_bank, paint_gothic,
-            paint_barracks, paint_cathedral, paint_frame, paint_stone, paint_clock]
+            paint_barracks, paint_cathedral, paint_frame, paint_stone, paint_clock, paint_grand, lambda a: paint_grand(a, "grand_w", (132, 122, 106), (166, 156, 138)), paint_spire, lambda a: paint_spire(a, "spire_w", (126, 116, 100), (160, 150, 132)),
+            lambda a: paint_spire(a, "spire_d", (100, 84, 76), (140, 126, 110)), paint_copper]
 
 
 def paint(path, seed=1916):
@@ -764,7 +838,8 @@ def paint(path, seed=1916):
 
 def pediment(near, x0, x1, y, z, rise, depth=1.2):
   """A triangular pediment facing south: its front in stone, with a cornice beam under it, and the slate of its two slopes."""
-  near.quad([(x0, y, z), (x1, y, z), ((x0 + x1) / 2, y, z + rise)], [uv("stone", 0, 0), uv("stone", x1 - x0, 0), uv("stone", (x1 - x0) / 2, rise)],
+  w = min(x1 - x0, COLUMN)  # a pediment wider than a column of the atlas has its stone stretched
+  near.quad([(x0, y, z), (x1, y, z), ((x0 + x1) / 2, y, z + rise)], [uv("stone", 0, 0), uv("stone", w, 0), uv("stone", w / 2, rise)],
             (0.0, -1.0, 0.0))
   slope = math.hypot((x1 - x0) / 2, rise)
   for sign, xa in ((-1, x0), (1, x1)):
@@ -945,87 +1020,165 @@ def barracks():
   return far, near, [(x0, y0 - 2.0, x1, y1)]
 
 
-def bank():
-  far, near = Mesh(), Mesh()
-  L, D, H = 32.0, 25.6, 16.0
-  x0, x1, y0, y1 = -L / 2, L / 2, -D / 2, D / 2
-  far.wall((x0, y0), (x1, y0), 0, H, "bank")
-  far.wall((x1, y1), (x0, y1), 0, H, "bank")
-  far.wall((x1, y0), (x1, y1), 0, H, "bank")
-  far.wall((x0, y1), (x0, y0), 0, H, "bank")
+def facade(mesh, p0, p1, z0, z1, band):
+  """A wall whose band's whole canvas is stretched from `z0` to `z1`: one tall front, its bays counted from `p0`."""
+  bay = BANDS[band][3]
+  length = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+  high = BANDS[band][2]
+  n = (p1[1] - p0[1], -(p1[0] - p0[0]), 0.0)
+  norm = math.hypot(n[0], n[1])
+  n = (n[0] / norm, n[1] / norm, 0.0)
+  bays = max(int(round(length / bay)), 1)
+  per = int(COLUMN / bay + 1e-6)
+  done = 0
+  while done < bays:
+    take = min(per, bays - done)
+    a, b = done / bays, (done + take) / bays
+    q0 = (p0[0] + (p1[0] - p0[0]) * a, p0[1] + (p1[1] - p0[1]) * a)
+    q1 = (p0[0] + (p1[0] - p0[0]) * b, p0[1] + (p1[1] - p0[1]) * b)
+    span = take * bay
+    mesh.quad([(q0[0], q0[1], z0), (q1[0], q1[1], z0), (q1[0], q1[1], z1), (q0[0], q0[1], z1)],
+              [uv(band, 0, 0), uv(band, span, 0), uv(band, span, high), uv(band, 0, high)], n)
+    done += take
+
+
+def front_box(mesh, x0, y0, x1, y1, z0, z1, band, sides="sewn"):
+  corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+  for side, (i, j) in (("s", (0, 1)), ("e", (1, 2)), ("n", (2, 3)), ("w", (3, 0))):
+    if side in sides:
+      facade(mesh, corners[i], corners[j], z0, z1, band)
+
+
+def parapet(near, x0, y0, x1, y1, z, high=1.2, thick=0.7):
+  """A stone parapet round a roof's edge."""
+  for a, b, c, d in ((x0, y0, x1, y0 + thick), (x0, y1 - thick, x1, y1), (x0, y0 + thick, x0 + thick, y1 - thick), (x1 - thick, y0 + thick, x1, y1 - thick)):
+    beam(near, a, b, c, d, z, z + high)
+
+
+def civic_roof(far, near, x0, y0, x1, y1, H, well=6.2, rise=4.5, dome_r=0.0, cupolas=False):
+  """The roof of a grand block: a parapet, lead between it and two wings of slate on either side of a glazed light well, chimney stacks along them, and over the well a
+  drum and dome, or at the corners cupolas."""
+  inset = 2.6
   far.flat(x0, y0, x1, y1, H)
-  corniced(near, x0, y0, x1, y1, H, 0.7)
-  # the portico: six columns on a platform, and a pediment over them
-  zb = 0.9
-  beam(near, -10.5, y0 - 5.4, 10.5, y0, 0, zb)
-  for i in range(6):
-    cylinder(near, -9.6 + i * 3.84, y0 - 3.4, 0.55, 0.5, zb, zb + 11.0, 12, "stone", 0.0, 10.0)
-  beam(near, -10.2, y0 - 4.6, 10.2, y0, zb + 11.0, zb + 12.2)
-  pediment(near, -10.2, 10.2, y0 - 4.6, zb + 12.2, 2.8, 4.6)
-  return far, near, [(x0, y0 - 5.4, x1, y1)]
+  parapet(near, x0, y0, x1, y1, H)
+  cx = (x0 + x1) / 2
+  far.roof(x0 + inset, y0 + inset, cx - well, y1 - inset, H, rise, "slate", "stone")
+  far.roof(cx + well, y0 + inset, x1 - inset, y1 - inset, H, rise, "slate", "stone")
+  far.quad([(cx - well, y0 + inset, H + 0.2), (cx + well, y0 + inset, H + 0.2), (cx + well, y1 - inset, H + 0.2), (cx - well, y1 - inset, H + 0.2)],
+           [uv("glass", 0, 0), uv("glass", 2 * well, 0), uv("glass", 2 * well, 6), uv("glass", 0, 6)], (0.0, 0.0, 1.0))
+  if dome_r:
+    ring_ = ring(cx, (y0 + y1) / 2, dome_r, 16)
+    prism(far, ring_, H + 0.2, H + 4.2, "stone")
+    dome(far, cx, (y0 + y1) / 2, dome_r, H + 4.2, 16, 6, "copper")
+    cylinder(near, cx, (y0 + y1) / 2, 0.5, 0.2, H + 4.2 + dome_r, H + 4.2 + dome_r + 2.4, 8, "stone", 0.0, 4.0)
+  if cupolas:
+    for px in (x0 + 2.2, x1 - 2.2):
+      for py in (y0 + 2.2, y1 - 2.2):
+        far.box(px - 1.6, py - 1.6, px + 1.6, py + 1.6, H, H + 3.2, "stone")
+        pyramid(far, px, py, 1.9, H + 3.2, 3.2, "copper")
+  for k in range(3):
+    for sy in (y0 + inset + 1.0, y1 - inset - 1.0):
+      chimney(near, x0 + inset + 3.0 + k * (cx - well - x0 - inset - 6.0) / 2, sy, H + rise * 0.3, 1.4, 3.4, "stone")
+      chimney(near, cx + well + 3.0 + k * (x1 - inset - cx - well - 6.0) / 2, sy, H + rise * 0.3, 1.4, 3.4, "stone")
 
 
-def government():
+def grand(L, D, H, columns, width, band="grand", dome_r=0.0, cupolas=False, pavilions=0.0, rise=4.5):
+  """A classical block `L` by `D` and `H` to its cornice: a front stretched over its storeys, a portico of `columns` columns `width` across standing two and a
+  half storeys tall on steps under a pediment, and optionally end pavilions that stand out by `pavilions` metres, a dome over its light well or corner cupolas."""
   far, near = Mesh(), Mesh()
-  L, D, H = 51.2, 19.2, 16.0
   x0, x1, y0, y1 = -L / 2, L / 2, -D / 2, D / 2
-  far.wall((x0, y0), (x1, y0), 0, H, "bank")
-  far.wall((x1, y1), (x0, y1), 0, H, "bank")
-  far.wall((x1, y0), (x1, y1), 0, H, "bank")
-  far.wall((x0, y1), (x0, y0), 0, H, "bank")
-  far.roof(x0, y0, x1, y1, H, 3.5, "slate", "bank")
-  px0, px1 = -6.4, 6.4
-  far.box(px0, y0 - 2.4, px1, y0, 0, H, "bank", sides="sew")
-  far.box(px0, y0 - 2.4, px1, y0, H, H + 3.0, "stone", sides="sew")
-  corniced(near, x0, y0, x1, y1, H, 0.6)
-  pediment(near, px0 - 0.6, px1 + 0.6, y0 - 2.4, H + 3.0, 3.2, 3.0)
-  far.quad([(px0, y0 - 2.4, H + 3.0), (px1, y0 - 2.4, H + 3.0), (px1, y0, H + 3.0), (px0, y0, H + 3.0)], [uv("lead", 0, 0), uv("lead", 12.8, 0), uv("lead", 12.8, 2.4),
-           uv("lead", 0, 2.4)], (0.0, 0.0, 1.0))
-  for x in range(-22, 23, 11):
-    chimney(near, x, 0, H + 3.5, 1.4, 2.4, "stone")
-  return far, near, [(x0, y0 - 2.4, x1, y1)]
+  facade(far, (x0, y0), (x1, y0), 0, H, band)
+  facade(far, (x1, y1), (x0, y1), 0, H, band)
+  facade(far, (x1, y0), (x1, y1), 0, H, band)
+  facade(far, (x0, y1), (x0, y0), 0, H, band)
+  corniced(near, x0, y0, x1, y1, H, 1.3, "cornice", 2.6)
+  civic_roof(far, near, x0, y0, x1, y1, H, 6.2, rise, dome_r, cupolas)
+  depth = 6.0
+  zb = 1.6
+  top = H - 3.6
+  beam(near, -width / 2 - 1.2, y0 - depth - 2.4, width / 2 + 1.2, y0, 0, 0.6)
+  beam(near, -width / 2 - 0.6, y0 - depth - 1.2, width / 2 + 0.6, y0, 0.6, zb)
+  for i in range(columns):
+    cylinder(near, -width / 2 + 0.7 + i * (width - 1.4) / (columns - 1), y0 - depth + 0.9, 0.95, 0.8, zb, top, 14, "stone", 0.0, 10.0)
+  beam(near, -width / 2 - 0.3, y0 - depth - 0.4, width / 2 + 0.3, y0, top, top + 2.4)
+  pediment(near, -width / 2 - 0.3, width / 2 + 0.3, y0 - depth - 0.4, top + 2.4, width * 0.14, depth + 0.4)
+  foot = [(x0, y0 - depth - 2.4, x1, y1)]
+  if pavilions:
+    for sign in (-1, 1):
+      px0, px1 = (x0 - 0.0, x0 + 11.0) if sign < 0 else (x1 - 11.0, x1)
+      front_box(far, px0, y0 - pavilions, px1, y0, 0, H + 1.5, band, sides="sew")
+      far.flat(px0, y0 - pavilions, px1, y0, H + 1.5)
+      corniced(near, px0, y0 - pavilions, px1, y0, H + 1.5, 0.8, "cornice", 2.0)
+      pediment(near, px0 - 0.5, px1 + 0.5, y0 - pavilions - 0.8, H + 2.1, 2.6, 1.2)
+  return far, near, foot
 
 
-def museum():
+def gothic_hall(L, D, H, band="spire", tower=8.0, gables=3, rise=0.55):
+  """A gothic block: stone fronts in lancets, a steep slate roof along it with `gables` cross gables on each long side, a crest along its ridge, buttresses
+  and pinnacles, and one tower of `tower` metres a side at its south-west corner, half as tall again as the ridge, with a copper spire."""
   far, near = Mesh(), Mesh()
-  L, D, H = 51.2, 19.2, 12.2
   x0, x1, y0, y1 = -L / 2, L / 2, -D / 2, D / 2
-  far.wall((x0, y0), (x1, y0), 0, H, "bank")
-  far.wall((x1, y1), (x0, y1), 0, H, "bank")
-  far.wall((x1, y0), (x1, y1), 0, H, "bank")
-  far.wall((x0, y1), (x0, y0), 0, H, "bank")
-  far.flat(x0, y0, x1, y1, H)
-  drum = ring(0.0, 0.0, 6.4, 16)
-  prism(far, drum, H, H + 5.0, "stone")
-  dome(far, 0.0, 0.0, 6.4, H + 5.0, 16, 6, "slate")
-  corniced(near, x0, y0, x1, y1, H, 0.6)
-  zb = 0.9
-  beam(near, -24.0, y0 - 4.6, 24.0, y0, 0, zb)
-  for i in range(13):
-    cylinder(near, -22.4 + i * 3.73, y0 - 2.8, 0.45, 0.4, zb, zb + 10.0, 12, "stone", 0.0, 10.0)
-  beam(near, -23.4, y0 - 3.4, 23.4, y0, zb + 10.0, zb + 11.0)
-  return far, near, [(x0, y0 - 4.6, x1, y1)]
+  facade(far, (x0, y0), (x1, y0), 0, H, band)
+  facade(far, (x1, y1), (x0, y1), 0, H, band)
+  facade(far, (x1, y0), (x1, y1), 0, H, band)
+  facade(far, (x0, y1), (x0, y0), 0, H, band)
+  ridge = D * rise
+  far.roof(x0, y0, x1, y1, H, ridge, "slate", band, gable=True)
+  near.box(x0 + 1.0, -0.35, x1 - 1.0, 0.35, H + ridge - 0.2, H + ridge + 0.9, "stone")
+  gw = min(10.0, (L - tower - 6.0) / max(gables, 1) - 3.0)
+  grise = gw * 0.8
+  start = x0 + tower + 3.0
+  out = 2.2
+  for sign in (-1, 1):
+    edge = y0 if sign < 0 else y1
+    for g in range(gables):
+      gx0 = start + g * (gw + 3.0)
+      front_box(far, gx0, min(edge, edge + sign * out), gx0 + gw, max(edge, edge + sign * out), 0, H + 1.0, band, sides="sew" if sign < 0 else "new")
+      yo = edge + sign * out
+      ym = sign * 2.0  # where the gable's ridge meets the main roof
+      far.face([(gx0, yo, H + 1.0), (gx0 + gw, yo, H + 1.0), (gx0 + gw / 2, yo, H + 1.0 + grise)],
+               [uv(band, 0, 0), uv(band, gw, 0), uv(band, gw / 2, grise)], (0.0, float(sign), 0.0))
+      slope = math.hypot(gw / 2, grise)
+      for sx, xa in ((-1, gx0), (1, gx0 + gw)):
+        far.face([(xa, yo, H + 1.0), (gx0 + gw / 2, yo, H + 1.0 + grise), (gx0 + gw / 2, ym, H + 1.0 + grise), (xa, ym, H + 1.0)],
+                 [uv("slate", 0, 0), uv("slate", 0, slope), uv("slate", 9, slope), uv("slate", 9, 0)], (sx * grise / slope, 0.0, gw / 2 / slope))
+      near.box(gx0 + gw / 2 - 0.3, min(yo, ym), gx0 + gw / 2 + 0.3, max(yo, ym), H + 1.0 + grise - 0.1, H + 1.0 + grise + 0.7, "stone")
+      near.box(gx0 + gw / 2 - 0.5, yo - 0.3 if sign < 0 else yo - 0.2, gx0 + gw / 2 + 0.5, yo + 0.3 if sign > 0 else yo + 0.2, H + 1.0 + grise, H + 1.0 + grise + 2.2, "stone")
+      for px in (gx0 - 0.4, gx0 + gw + 0.4):
+        near.box(px - 0.5, min(yo, edge) - 0.4, px + 0.5, max(yo, edge) + 0.4, 0, H, band)
+        pyramid(near, px, yo, 0.6, H, 3.6, "slate")
+  tx = x0 - tower + 2.0
+  ty = y0 - 1.0
+  top = (H + ridge) * 1.5 - 16.0  # the shaft's top: the whole tower, with its spire, half as tall again as the ridge
+  front_box(far, tx, ty, tx + tower, ty + tower, 0, top, band, sides="sewn")
+  far.flat(tx - 0.4, ty - 0.4, tx + tower + 0.4, ty + tower + 0.4, top, "stone")
+  pyramid(far, tx + tower / 2, ty + tower / 2, tower / 2 + 0.5, top, 16.0, "copper")
+  for c in ((tx, ty), (tx + tower, ty), (tx, ty + tower), (tx + tower, ty + tower)):
+    near.box(c[0] - 0.5, c[1] - 0.5, c[0] + 0.5, c[1] + 0.5, top - 3.0, top + 3.0, "stone")
+  for i in range(int(L // 8)):
+    xb = x0 + 4.0 + i * 8.0
+    near.box(xb - 0.4, y1, xb + 0.4, y1 + 1.0, 0, H - 2.0, band)
+  corniced(near, x0, y0, x1, y1, H, 0.4, "cornice", 1.6)
+  return far, near, [(min(x0, tx), y0 - out - 1.0, x1, y1 + out + 1.0)]
 
 
 def gothic_block():
-  far, near = Mesh(), Mesh()
-  L, D, H = 32.0, 16.0, 16.0
-  x0, x1, y0, y1 = -L / 2, L / 2, -D / 2, D / 2
-  far.wall((x0, y0), (x1, y0), 0, H, "gothic")
-  far.wall((x1, y1), (x0, y1), 0, H, "gothic")
-  far.wall((x1, y0), (x1, y1), 0, H, "plain_r")
-  far.wall((x0, y1), (x0, y0), 0, H, "plain_r")
-  far.roof(x0, y0, x1, y1, H, 6.0, "slate", "plain_r")
-  tx, ty = x0 - 6.4, y0
-  far.box(tx, ty, tx + 6.4, ty + 6.4, 0, 16.0, "gothic", sides="sewn")
-  far.box(tx, ty, tx + 6.4, ty + 6.4, 16.0, 26.0, "stone")
-  far.box(tx, ty, tx + 6.4, ty + 6.4, 26.0, 30.0, "stone", skip=0.0)
-  far.flat(tx - 0.3, ty - 0.3, tx + 6.7, ty + 6.7, 30.0, "stone")
-  pyramid(far, tx + 3.2, ty + 3.2, 3.4, 30.0, 12.0)
-  for c in ((tx, ty), (tx + 6.4, ty), (tx, ty + 6.4), (tx + 6.4, ty + 6.4)):
-    near.box(c[0] - 0.5, c[1] - 0.5, c[0] + 0.5, c[1] + 0.5, 26.0, 32.0, "stone")
-  corniced(near, x0, y0, x1, y1, H, 0.3, "cornice", 1.4)
-  return far, near, [(tx, y0, x1, y1)]
+  return gothic_hall(44.0, 22.0, 22.0, "spire", 8.0, 3)
+
+
+VARIANTS = {
+  "bank": lambda: grand(48.0, 32.0, 25.0, 6, 24.0, "grand", dome_r=5.6),
+  "bank-b": lambda: grand(56.0, 30.0, 27.0, 8, 30.0, "grand_w", dome_r=5.6, pavilions=2.0),
+  "bank-c": lambda: grand(44.0, 34.0, 24.0, 4, 16.0, "grand", cupolas=True),
+  "government": lambda: grand(64.0, 26.0, 24.0, 8, 32.0, "grand_w", cupolas=True, pavilions=2.5),
+  "government-b": lambda: grand(52.0, 28.0, 26.0, 6, 22.0, "grand", dome_r=5.0),
+  "government-c": lambda: grand(70.0, 24.0, 22.0, 10, 40.0, "grand_w", cupolas=True),
+  "museum": lambda: grand(56.0, 30.0, 22.0, 10, 36.0, "grand", dome_r=5.6),
+  "gothic-block": gothic_block,
+  "gothic-block-b": lambda: gothic_hall(56.0, 24.0, 20.0, "spire_w", 9.0, 3),
+  "gothic-block-c": lambda: gothic_hall(40.0, 20.0, 24.0, "spire_d", 7.0, 2),
+}
+
 
 
 def dormer(near, cx, y, z, sign):
@@ -1102,13 +1255,13 @@ def cathedral():
 
 
 BUILDINGS = {"warehouse": warehouse, "warehouse-red": lambda: warehouse("_r"), "warehouse-low": warehouse_low, "warehouse-low-y": lambda: warehouse_low(""), "factory": factory, "mill": mill, "boiler-house": boiler_house, "gasholder": gasholder,
-             "goods-shed": goods_shed, "barracks": barracks, "bank": bank, "government": government, "museum": museum, "gothic-block": gothic_block,
+             "goods-shed": goods_shed, "barracks": barracks, **VARIANTS,
              "hotel-de-ville": hotel_de_ville, "cathedral": cathedral}
 
 
 
 INDUSTRIAL = ["warehouse", "warehouse-red", "warehouse-low", "warehouse-low-y", "factory", "mill", "boiler-house", "gasholder", "goods-shed"]
-CIVIC = ["barracks", "bank", "government", "museum", "gothic-block", "hotel-de-ville", "cathedral"]
+CIVIC = ["barracks", *VARIANTS, "hotel-de-ville", "cathedral"]
 MATERIAL = f"{SHARED}/atlas"
 
 
