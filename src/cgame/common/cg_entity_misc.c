@@ -721,7 +721,7 @@ static void Cg_misc_model_PostInit(void) {
       .origin = misc->entity.origin,
       .angles = misc->entity.angles,
       .scale = misc->entity.scale,
-      .color = Vec4_One(),
+      .color = MakeColor32(255, 255, 255, 255),
     };
 
     misc->instanced = true;

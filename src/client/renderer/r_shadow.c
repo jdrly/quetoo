@@ -1525,9 +1525,9 @@ static GraphicsPipeline *R_CreateInstancedShadowPipeline(const SDL_GPUGraphicsPi
     };
   }
 
-  attributes[numAttributes++] = (SDL_GPUVertexAttribute) { .location = 9, .buffer_slot = 2, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, .offset = 0 };
-  attributes[numAttributes++] = (SDL_GPUVertexAttribute) { .location = 10, .buffer_slot = 2, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, .offset = 16 };
-  attributes[numAttributes++] = (SDL_GPUVertexAttribute) { .location = 11, .buffer_slot = 2, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, .offset = 32 };
+  attributes[numAttributes++] = (SDL_GPUVertexAttribute) { .location = 9, .buffer_slot = 2, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, .offset = offsetof(RenderInstance, origin) };
+  attributes[numAttributes++] = (SDL_GPUVertexAttribute) { .location = 10, .buffer_slot = 2, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = offsetof(RenderInstance, angles) };
+  attributes[numAttributes++] = (SDL_GPUVertexAttribute) { .location = 11, .buffer_slot = 2, .format = SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, .offset = offsetof(RenderInstance, color) };
 
   SDL_GPUGraphicsPipelineCreateInfo info = *base;
   info.vertex_shader = shader->shader;
@@ -1536,7 +1536,7 @@ static GraphicsPipeline *R_CreateInstancedShadowPipeline(const SDL_GPUGraphicsPi
     .vertex_buffer_descriptions = (SDL_GPUVertexBufferDescription[]) {
       { .slot = 0, .pitch = sizeof(RenderMeshVertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX },
       { .slot = 1, .pitch = sizeof(RenderMeshVertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX },
-      { .slot = 2, .pitch = RENDER_INSTANCE_DATA_SIZE, .input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE },
+      { .slot = 2, .pitch = sizeof(RenderInstance), .input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE },
     },
     .num_vertex_buffers = 3,
     .vertex_attributes = attributes,

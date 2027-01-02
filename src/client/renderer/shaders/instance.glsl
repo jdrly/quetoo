@@ -27,7 +27,7 @@
  * @brief The per-instance attributes of an instanced mesh draw, and the transforms they drive.
  * @remarks Include this in a vertex shader compiled with `-DINSTANCED`, after `uniforms.glsl`. The
  * attributes are read from a third vertex buffer, at the instance rate, laid out as
- * `RenderInstanceData` in `r_instance.c`, and numbered after the mesh's two frames' (0 to 8).
+ * `RenderInstance` in `r_types.h`, and numbered after the mesh's two frames' (0 to 8).
  */
 
 /**
@@ -38,7 +38,7 @@ layout (location = 9) in vec4 inInstanceOrigin;
 /**
  * @brief The instance's angles, in degrees: pitch, yaw and roll.
  */
-layout (location = 10) in vec4 inInstanceAngles;
+layout (location = 10) in vec3 inInstanceAngles;
 
 /**
  * @brief The instance's color, which the entity's multiplies.
@@ -70,7 +70,7 @@ mat4 instanceMatrix(vec3 angles, vec3 origin, float scale) {
  * @return The matrix that places the model at the instance.
  */
 mat4 instanceMatrix(void) {
-  return instanceMatrix(inInstanceAngles.xyz, inInstanceOrigin.xyz, inInstanceOrigin.w);
+  return instanceMatrix(inInstanceAngles, inInstanceOrigin.xyz, inInstanceOrigin.w);
 }
 
 /**

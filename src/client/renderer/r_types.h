@@ -2146,12 +2146,13 @@ typedef struct {
 /**
  * @brief One placement of a mesh model that a `RenderInstanceBuffer` draws, in a single draw call
  * with the others: a tree in a wood, a clump of grass.
+ * @details The GPU reads it as it is, as the attributes at locations 9 to 11 of the instanced mesh shaders.
  */
 typedef struct {
   /**
-   * @brief The origin and angles of the placement, in world space.
+   * @brief The origin of the placement, in world space.
    */
-  Vec3 origin, angles;
+  Vec3 origin;
 
   /**
    * @brief The scale of the placement.
@@ -2159,9 +2160,15 @@ typedef struct {
   float scale;
 
   /**
-   * @brief The color the placement multiplies into its entity's.
+   * @brief The angles of the placement, in world space.
    */
-  Vec4 color;
+  Vec3 angles;
+
+  /**
+   * @brief The color the placement multiplies into its entity's. It is no brighter than 1: what must be is made so
+   * by the entity's.
+   */
+  Color32 color;
 } RenderInstance;
 
 /**

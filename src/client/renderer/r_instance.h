@@ -29,12 +29,6 @@ void R_FreeInstanceBuffer(RenderInstanceBuffer *buffer);
 
 #if defined(__R_LOCAL_H__)
 
-/**
- * @brief The size of an instance as the GPU reads it, which `RenderInstanceBuffer::buffer` holds
- * and the instanced pipelines stride by.
- */
-#define RENDER_INSTANCE_DATA_SIZE 48
-
 RenderInstanceBuffer *R_AllocInstanceBuffer(int32_t capacity);
 /**
  * @brief The most wakes that lean the instances of one entity.

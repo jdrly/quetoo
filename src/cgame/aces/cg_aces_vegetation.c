@@ -247,7 +247,7 @@ static void Cg_misc_vegetation_instance(CGameMiscVegetation *vegetation, const C
       .origin = tree->origin,
       .angles = MakeVec3(0.f, tree->yaw, 0.f),
       .scale = vegetation->modelHeight > 0.f && tree->height > 0.f ? tree->height / vegetation->modelHeight : 1.f,
-      .color = Vec4_One(),
+      .color = MakeColor32(255, 255, 255, 255),
     };
   }
 
@@ -575,6 +575,11 @@ typedef struct {
   Vec3 color;
 
   /**
+   * @brief What the tiles' color multiplies each clump's tint by, which is no brighter than 1.
+   */
+  float gain;
+
+  /**
    * @brief The height from which the ground beneath a tile is sought: the entity's own, which stands
    * above the ground it covers and beneath the sky, as a `misc_vegetation`'s does.
    */
@@ -716,7 +721,7 @@ static void Cg_misc_grass_build(CGameMiscGrass *grass, CGameGrassTile *tile, int
       .instances = tile->buffer,
       .scale = 1.f,
       .lerp = 1.f,
-      .color = Vec4_One(),
+      .color = MakeVec4(grass->gain, grass->gain, grass->gain, 1.f),
       .effects = EF_NO_SHADOW | EF_NO_SUBVIEW,
       .sway = Cg_VegetationSway(CG_GRASS_LEAN, CG_GRASS_SHIVER),
     };
@@ -800,17 +805,14 @@ static void Cg_misc_grass_build(CGameMiscGrass *grass, CGameGrassTile *tile, int
       if (grass->colormap) {
         tint = Cg_ColorMapSample(grass->colormap, grass->colormapWidth, grass->colormapHeight,
                                  (s.point.x - mins.x) / grass->size.x, (s.point.y - mins.y) / grass->size.y);
-        tint = Vec3_Scale(tint, GRASS_COLORMAP_GAIN);
       }
-
-      const Vec4 color = Vec3_ToVec4(Vec3_Scale(tint, Mixf(.8f, 1.f, s.tint)), 1.f);
 
       // sunk a little, so that the foot of a clump does not show on a slope
       grass->placed[count++] = (RenderInstance) {
         .origin = Vec3_Fmaf(tr.end, -.04f * height, Vec3_Up()),
         .angles = MakeVec3(0.f, s.yaw, 0.f),
         .scale = grass->modelHeight > 0.f ? height / grass->modelHeight : 1.f,
-        .color = color,
+        .color = Cg_InstanceColor(Vec3_Scale(tint, Mixf(.8f, 1.f, s.tint))),
       };
     }
   }
@@ -1067,6 +1069,9 @@ static void Cg_misc_grass_Init(CGameEntity *self) {
   const Entity *color = cgi.EntityValue(self->def, "color");
   grass->color = (color->parsed & ENTITY_VEC3) ? color->vec3 : MakeVec3(.44f, .58f, .33f);
 
+  grass->gain = Maxf(Vec3_Hmaxf(grass->color), 1.f);
+  grass->color = Vec3_Scale(grass->color, 1.f / grass->gain);
+
   // the grass grows where the level's grass mask lets it, tinted by its ground, unless the entity names
   // another mask or colour map, and is untinted, or grows anywhere, if it names none, ""
   char maskName[MAX_QPATH];
@@ -1132,6 +1137,8 @@ static void Cg_misc_grass_Init(CGameEntity *self) {
         return;
       }
     }
+
+    grass->gain = GRASS_COLORMAP_GAIN;
   }
 
   const CollisionBsp *bsp = cgi.Bsp();

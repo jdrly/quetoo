@@ -104,6 +104,15 @@ Vec3 Cg_ColorMapSample(const byte *rgb, int32_t w, int32_t h, float fx, float fy
 /**
  * @see cg_aces_placement.h
  */
+Color32 Cg_InstanceColor(const Vec3 color) {
+  return MakeColor32((byte) lroundf(Clampf01(color.x) * 255.f),
+                     (byte) lroundf(Clampf01(color.y) * 255.f),
+                     (byte) lroundf(Clampf01(color.z) * 255.f), 255);
+}
+
+/**
+ * @see cg_aces_placement.h
+ */
 uint64_t Cg_GrassHash(uint64_t seed, int32_t tx, int32_t ty) {
 
   const uint64_t key = ((uint64_t) (uint32_t) tx << 32) | (uint32_t) ty;

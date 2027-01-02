@@ -74,6 +74,11 @@ void Cg_ColorMapShrink(const byte *src, int32_t pitch, int32_t stride, int32_t w
 Vec3 Cg_ColorMapSample(const byte *rgb, int32_t w, int32_t h, float fx, float fy);
 
 /**
+ * @return The color of an instance, whose bytes hold none brighter than 1.
+ */
+Color32 Cg_InstanceColor(const Vec3 color);
+
+/**
  * @return The seed of the tile at `tx`, `ty`: the same for a tile each time it comes back into range,
  * and unlike its neighbours'.
  */

@@ -153,7 +153,7 @@ static void Cg_hedges_group(CGameHedgeGroup *group, const RenderModel *model, He
         .origin = piece->origin,
         .angles = MakeVec3(piece->pitch, piece->yaw, 0.f),
         .scale = piece->scale,
-        .color = Vec4_One(),
+        .color = MakeColor32(255, 255, 255, 255),
       };
     }
   }
