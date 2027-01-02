@@ -155,7 +155,7 @@ void main(void) {
 
     // metal mirrors the sky, within the distance that it is lit by its maps
     if (bool(material.surface & SURF_METAL)) {
-      outColor.rgb = skyReflected(outColor.rgb, fragment, inOcclusion);
+      outColor.rgb = skyReflected(outColor.rgb, fragment, inOcclusion, voxelExposure(vertex.voxel));
     }
 
     outColor.rgb = mix(outColor.rgb, fogColor.rgb, fogFactor(fragment.viewDist, vertex.modelPosition));

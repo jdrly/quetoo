@@ -620,12 +620,13 @@ void sampleFragmentMaterial(in CommonVertex v, inout CommonFragment f) {
 /**
  * @return The color with the sky's reflection added: along the reflected view, as sharp as the highlight is, and as
  * much as the surface is glossy, by its reflectance and Schlick's law, and as little as it is shut from the open
- * sky. Below the horizon it is the ground's light. It is brought most of the way to its own luminance, for
- * steel that is grey and not the sky's blue.
+ * sky: next to none in a closed room. Below the horizon it is the ground's light. It is brought most of the way to
+ * its own luminance, for steel that is grey and not the sky's blue.
  * @param color The lit color, encoded.
  * @param occlusion How much of the open sky the surface is shut from, from 0 to 1: a model's baked occlusion, or the world's voxel's.
+ * @param exposure How much of the sky the surface's voxel sees, from 0 to 1. A map without voxels is open to all of it.
  */
-vec3 skyReflected(in vec3 color, in CommonFragment f, in float occlusion) {
+vec3 skyReflected(in vec3 color, in CommonFragment f, in float occlusion, in float exposure) {
 
   const float weight = 1.0 - clamp((f.viewDist - lightingDistance) / LIGHTING_LOD_BLEND_DIST, 0.0, 1.0);
   if (weight <= 0.0) {
@@ -647,7 +648,7 @@ vec3 skyReflected(in vec3 color, in CommonFragment f, in float occlusion) {
 
   const vec3 fresnel = fresnelSchlick(f.specularSample.rgb, dot(f.normalSample, f.viewDir));
 
-  const vec3 added = fresnel * reflection * gloss * (1.0 - occlusion * ambientOcclusion) * weight;
+  const vec3 added = fresnel * reflection * gloss * exposure * (1.0 - occlusion * ambientOcclusion) * weight;
 
   return toGamma(toLinear(color) + added);
 }

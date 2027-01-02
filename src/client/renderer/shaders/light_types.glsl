@@ -112,7 +112,8 @@ vec3 groundLight(void) {
 /**
  * @return The ambient light on a surface, linear: the sky's from above, and from below the ground's,
  * which reflects the directional lights and a share of the sky's. As much of it reaches the surface as
- * its voxel is exposed to the sky, and not occluded.
+ * its voxel is exposed to the sky, and not occluded, but never less than a quarter for want of exposure,
+ * so that closed rooms are not black.
  * @param sky The sky's color in the direction that the surface faces, blurred.
  * @param up The z of the surface's normal, from -1, facing down, to 1, facing up. A sprite has no
  * normal, and takes 0, half of each.
@@ -121,7 +122,7 @@ vec3 groundLight(void) {
 vec3 hemisphereAmbient(in vec3 sky, in float up, in vec3 voxel) {
 
   const float above = 0.5 + 0.5 * up;
-  const float scale = voxelExposure(voxel) * (1.0 - voxelOcclusion(voxel) * ambientOcclusion);
+  const float scale = max(0.25, voxelExposure(voxel)) * (1.0 - voxelOcclusion(voxel) * ambientOcclusion);
 
   const vec3 skyLight = toLinear(pow(vec3(2.0) + sky, vec3(2.0)) * ambient * scale);
   const vec3 ground = groundLight() * toLinear(vec3(scale));
