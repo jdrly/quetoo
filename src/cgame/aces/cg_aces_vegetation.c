@@ -812,7 +812,7 @@ static void Cg_misc_grass_build(CGameMiscGrass *grass, CGameGrassTile *tile, int
         .origin = Vec3_Fmaf(tr.end, -.04f * height, Vec3_Up()),
         .angles = MakeVec3(0.f, s.yaw, 0.f),
         .scale = grass->modelHeight > 0.f ? height / grass->modelHeight : 1.f,
-        .color = Cg_InstanceColor(Vec3_Scale(tint, Mixf(.8f, 1.f, s.tint))),
+        .color = Color_Color32(Color3fv(Vec3_Scale(tint, Mixf(.8f, 1.f, s.tint)))),
       };
     }
   }

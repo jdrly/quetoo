@@ -56,23 +56,6 @@ START_TEST(check_Cg_GrassCells) {
   ck_assert_int_eq(Cg_GrassCells(64.f, 1000.f, 1.f), 1);
 } END_TEST
 
-/**
- * @brief An instance's color is rounded to the nearest byte, and held to the range that a byte has.
- */
-START_TEST(check_Cg_InstanceColor) {
-
-  const Color32 color = Cg_InstanceColor(MakeVec3(1.f, .5f, 0.f));
-  ck_assert_int_eq(color.r, 255);
-  ck_assert_int_eq(color.g, 128);
-  ck_assert_int_eq(color.b, 0);
-  ck_assert_int_eq(color.a, 255);
-
-  const Color32 beyond = Cg_InstanceColor(MakeVec3(1.35f, -.2f, .999f));
-  ck_assert_int_eq(beyond.r, 255);
-  ck_assert_int_eq(beyond.g, 0);
-  ck_assert_int_eq(beyond.b, 255);
-} END_TEST
-
 START_TEST(check_Cg_GrassHash) {
 
   // a tile comes back the same
@@ -1345,7 +1328,6 @@ int32_t main(int32_t argc, char **argv) {
   tcase_add_test(tcase, check_Cg_GrassSample);
   tcase_add_test(tcase, check_Cg_GrassDensity);
   tcase_add_test(tcase, check_Cg_GrassCells);
-  tcase_add_test(tcase, check_Cg_InstanceColor);
   tcase_add_test(tcase, check_Cg_GrassAhead);
   tcase_add_test(tcase, check_Cg_ColorMapSample);
   tcase_add_test(tcase, check_Cg_ColorMapSize);

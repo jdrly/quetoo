@@ -91,7 +91,7 @@ static RenderInstance Cg_misc_terraces_instance(const CGameTerrace *t, int32_t i
     .origin = MakeVec3(LittleFloat(t->x), LittleFloat(t->y), LittleFloat(t->z)),
     .angles = MakeVec3(0.f, (uint16_t) LittleShort((int16_t) t->turn) * (360.f / 65536.f), 0.f),
     .scale = 1.f,
-    .color = Cg_InstanceColor(Vec3_Scale(MakeVec3(1.f + warmth, 1.f, 1.f - warmth), shade / CG_TERRACES_BRIGHTEST)),
+    .color = Color_Color32(Color3fv(Vec3_Scale(MakeVec3(1.f + warmth, 1.f, 1.f - warmth), shade / CG_TERRACES_BRIGHTEST))),
   };
 }
 
