@@ -19,7 +19,7 @@
           "class": "CvarSlider",
           "var": "cg_buildingDistance",
           "classNames": ["effectQuality"],
-          "values": [256, 512, 1024],
+          "values": [512, 1024, 2048],
           "labels": ["Low", "Medium", "High"]
         }
       },
