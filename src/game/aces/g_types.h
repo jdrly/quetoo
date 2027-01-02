@@ -60,7 +60,7 @@
 
 /**
  * @brief The cells, in metres, in which a map's buildings are instanced together: a block of a map is over
- * a kilometre wide, and a building is drawn to `cg_buildingDistance`, 512 m. Cells of 128 m are no
+ * a kilometre wide, and a building is drawn to `cg_buildingDistance`, 1,024 m. Cells of 128 m are no
  * faster, and Verdun's would be more entities than a view holds, were they drawn at any distance.
  */
 #define GAME_MODEL_CELL 256.f
