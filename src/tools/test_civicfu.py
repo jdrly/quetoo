@@ -23,6 +23,9 @@ class Ground:
   def highest(self, corners):
     return 5.0
 
+  def lowest(self, corners):
+    return 3.0
+
 
 class CivicTest(unittest.TestCase):
   def test_targets_are_the_same_each_time_and_apart_in_each_place(self):
@@ -55,6 +58,21 @@ class CivicTest(unittest.TestCase):
     segments = [((-200.0, 0.0), (200.0, 0.0))]
     self.assertEqual(civicfu.stand(Grid(), Ground(), segments, [(0.0, 20.0, "bank", "A")], (1000, 1000, 2000, 2000), random.Random(1)), [])
     self.assertEqual(civicfu.stand(Grid(), Ground(), segments, [(0.0, 900.0, "bank", "A")], (-500, -500, 1000, 1000), random.Random(1)), [])
+
+  def test_no_block_stands_where_the_ground_falls_further_than_its_foundation(self):
+    class Steep(Ground):
+      def lowest(self, corners):
+        return 0.0
+    segments = [((-200.0, 0.0), (200.0, 0.0))]
+    self.assertEqual(civicfu.stand(Grid(), Steep(), segments, [(0.0, 20.0, "bank", "A")], (-500, -500, 500, 500), random.Random(1)), [])
+
+  def test_a_large_building_has_a_foundation_under_every_rectangle(self):
+    import buildingfu
+    for name in ("bank", "barracks", "factory", "cathedral"):
+      far, near, rects = buildingfu.BUILDINGS[name]()
+      for mesh in (far, near):
+        low = min(p[2] for corners, _, _ in mesh.faces for p in corners)
+        self.assertAlmostEqual(low, -buildingfu.FOUNDATION)
 
   def test_every_design_is_in_the_set(self):
     known = docksfu.models()

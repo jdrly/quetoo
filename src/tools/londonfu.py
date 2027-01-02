@@ -22,6 +22,7 @@ import struct
 import sys
 
 import blockfu
+import buildingfu
 import civicfu
 import docksfu
 import sceneryfu
@@ -862,7 +863,7 @@ def solids(stood, ground_level=0.0):
   for kind, ox, oy, z, _, _, rects in stood:
     top = z + docksfu.models()[kind]["top"]
     for corners in rects:
-      wall.brushes.append(blockfu.block([(float(x), float(y)) for x, y in corners], math.floor(z - 1), top, rng, hidden=True))
+      wall.brushes.append(blockfu.block([(float(x), float(y)) for x, y in corners], math.floor(z - buildingfu.FOUNDATION), top, rng, hidden=True))
   return wall
 
 
