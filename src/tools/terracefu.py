@@ -595,7 +595,7 @@ def lay(grid, segments, ground, rng, stood=None, designs=None):
 
 
 def build(entities, terrain, city, manifest, seed=1916, landmarks=(), fields=(), margin=FIELD_MARGIN,
-          keep_out=(), cobbles=False, walls=False, trees=None, models=None, terrace_list=None):
+          keep_out=(), cobbles=False, walls=False, trees=None, models=None, terrace_list=None, civic=None):
   """Takes the city's buildings out of the map and stands its terraces, cobbles its streets if `cobbles`, walls its
   back yards if `walls`, both as models that it writes under `models`, and writes to `trees` the mask of its clumps of
   trees. With `terrace_list`, a path under the game data's charts/, the terraces are designs that the client game draws from that
@@ -665,6 +665,10 @@ def build(entities, terrain, city, manifest, seed=1916, landmarks=(), fields=(),
   segments = streets(across & mask, bounds)
   stood = []
   designs = [] if terrace_list else None
+  civic_stood = []
+  if civic:  # the large buildings take their frontages before the terraces do
+    import civicfu
+    civic_stood = civicfu.stand(grid, ground, segments, civicfu.targets(civicfu.read(civic), seed), bounds, random.Random(seed + 7))
   brushes = lay(grid, segments, ground, random.Random(seed), stood, designs)
   if (cobbles or walls or terrace_list) and not models:
     raise TerraceError("cobbles, walls and designs are models, which need a directory to be written to")
@@ -691,8 +695,13 @@ def build(entities, terrain, city, manifest, seed=1916, landmarks=(), fields=(),
     full = os.path.abspath(terrace_list).replace(os.sep, "/")
     if "/charts/" not in full:
       raise TerraceError(f"{terrace_list} is not under a game data's charts/")
-    names = terraced.write_designs(models, seed)
-    terraced.write_list(terrace_list, names, terraced.records(designs))
+    import docksfu
+    import londonfu
+    lead = docksfu.model_names() if civic else []  # the large buildings' models lead the list: the client game stops at the view's limit
+    names = lead + terraced.write_designs(models, seed)
+    terraced.write_list(terrace_list, names, terraced.records(designs, len(lead)) + londonfu.records([], [], civic_stood, lead))
+    if civic_stood:
+      entities.append(londonfu.solids(civic_stood))
     entities.append(Entity({"classname": "misc_terraces", "list": full[full.index("/charts/") + 1:], "origin": "0 0 1000"}))
   return removed, len(brushes), sum(math.dist(*s) for s in segments)
 
@@ -998,6 +1007,7 @@ def parse_args(argv=None):
                  help="a scenario of the map, on whose aerodromes' fields no terrace stands, nor close about them; repeatable")
   p.add_argument("--field-margin", type=float, default=FIELD_MARGIN,
                  help=f"how far about each of the --fields no terrace stands (default {FIELD_MARGIN:g})")
+  p.add_argument("--civic", metavar="JSON", help="the places of the large buildings, as civicfu reads them, stood on the streets' frontages before the terraces")
   p.add_argument("--keep-out", type=float, nargs=3, action="append", default=[], metavar=("X", "Y", "R"),
                  help="keep terraces this far from a point, such as a balloon's winch; repeatable")
   p.add_argument("--cobbles", action="store_true", help="cobble the streets")
@@ -1031,7 +1041,7 @@ def main(argv=None) -> int:
     entities = read_piped_map(args.input, TerraceError)
     removed, stood, length = build(entities, terrain, city, manifest, args.seed, args.landmark,
                                    sceneryfu.aerodrome_fields(args.fields), args.field_margin, args.keep_out,
-                                   args.cobbles, args.walls, args.trees, args.models, args.list)
+                                   args.cobbles, args.walls, args.trees, args.models, args.list, args.civic)
     write_map(entities, args.output)
   except (TerraceError, sceneryfu.SceneryError, OSError) as e:
     print(f"terracefu: {e}", file=sys.stderr)

@@ -1198,13 +1198,13 @@ def dormer(near, cx, y, z, sign):
 
 def hotel_de_ville():
   far, near = Mesh(), Mesh()
-  L, D, H = 38.4, 16.0, 12.2
+  L, D, H = 38.4, 16.0, 16.0
   x0, x1, y0, y1 = -L / 2, L / 2, -D / 2, D / 2
-  far.wall((x0, y0), (x1, y0), 0, H, "bank")
-  far.wall((x1, y1), (x0, y1), 0, H, "bank")
-  far.wall((x1, y0), (x1, y1), 0, H, "bank")
-  far.wall((x0, y1), (x0, y0), 0, H, "bank")
-  far.roof(x0, y0, x1, y1, H, 7.0, "mansard", "bank")
+  facade(far, (x0, y0), (x1, y0), 0, H, "grand_w")
+  facade(far, (x1, y1), (x0, y1), 0, H, "grand_w")
+  facade(far, (x1, y0), (x1, y1), 0, H, "grand_w")
+  facade(far, (x0, y1), (x0, y0), 0, H, "grand_w")
+  far.roof(x0, y0, x1, y1, H, 7.0, "mansard", "stone")
   tx, ty = -3.2, y0 + 3.2
   far.box(tx, ty, tx + 6.4, ty + 6.4, H, H + 10.0, "stone", sides="sewn")
   far.box(tx, ty, tx + 6.4, ty + 6.4, H + 10.0, H + 14.0, "clock")

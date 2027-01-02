@@ -48,9 +48,9 @@ def model_names():
   return [f"far{i}" for i in range(COUNT)] + [f"stacks{i}" for i in range(COUNT)]
 
 
-def records(designs):
-  """The list's records of the designs that terracefu stood: (x, y, z, along, away, design) each."""
-  return [(x, y, z, londonfu.turn_of(along, away), number, COUNT + number) for x, y, z, along, away, number in designs]
+def records(designs, lead=0):
+  """The list's records of the designs that terracefu stood: (x, y, z, along, away, design) each, their models after the `lead` that come first."""
+  return [(x, y, z, londonfu.turn_of(along, away), lead + number, lead + COUNT + number) for x, y, z, along, away, number in designs]
 
 
 def write_list(path, names, records):
