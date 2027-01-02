@@ -21,17 +21,7 @@
 
 #include "r_local.h"
 
-/**
- * @brief An instance as the GPU reads it, three float4s so that Metal, Vulkan and Direct3D agree on
- * its layout. These are the attributes at locations 9 to 11 of the instanced mesh shaders.
- */
-typedef struct {
-  Vec4 originScale;
-  Vec4 angles;
-  Vec4 color;
-} RenderInstanceData;
-
-static_assert(sizeof(RenderInstanceData) == RENDER_INSTANCE_DATA_SIZE, "RenderInstanceData must match instance.glsl");
+static_assert(offsetof(RenderInstance, scale) == sizeof(Vec3), "instance.glsl reads the origin and the scale as one vec4");
 
 static struct {
   /**
@@ -44,18 +34,6 @@ static struct {
    */
   int32_t serial;
 } module;
-
-/**
- * @brief Packs the instances as the GPU reads them.
- */
-static void R_PackInstances(RenderInstanceData *out, const RenderInstance *in, int32_t count) {
-
-  for (int32_t i = 0; i < count; i++, in++, out++) {
-    out->originScale = Vec3_ToVec4(in->origin, in->scale);
-    out->angles = Vec3_ToVec4(in->angles, 0.f);
-    out->color = in->color;
-  }
-}
 
 /**
  * @brief Finds the bounds of the instances' origins, and their greatest scale.
@@ -193,14 +171,8 @@ RenderInstanceBuffer *R_AllocInstanceBuffer(int32_t capacity) {
  */
 static void R_CreateInstanceGpuBuffer(RenderInstanceBuffer *buffer) {
 
-  RenderInstanceData *data = Mem_TagMalloc(buffer->capacity * sizeof(RenderInstanceData), MEM_TAG_RENDERER);
-
-  R_PackInstances(data, buffer->instances, buffer->count);
-
   buffer->buffer = $(renderContext.device, createBufferWithConstMem, SDL_GPU_BUFFERUSAGE_VERTEX,
-                     data, buffer->capacity * sizeof(RenderInstanceData));
-
-  Mem_Free(data);
+                     buffer->instances, buffer->capacity * sizeof(RenderInstance));
 
   buffer->dirty = false;
 }
@@ -303,7 +275,7 @@ void R_UploadInstanceBuffer(RenderInstanceBuffer *buffer, CopyPass *pass) {
     return;
   }
 
-  const Uint32 size = buffer->count * sizeof(RenderInstanceData);
+  const Uint32 size = buffer->count * sizeof(RenderInstance);
 
   if (!module.transferBuffer || module.transferBuffer->size < size) {
     release(module.transferBuffer);
@@ -314,9 +286,7 @@ void R_UploadInstanceBuffer(RenderInstanceBuffer *buffer, CopyPass *pass) {
     });
   }
 
-  RenderInstanceData *data = $(module.transferBuffer, map, true);
-  R_PackInstances(data, buffer->instances, buffer->count);
-  $(module.transferBuffer, unmap);
+  $(module.transferBuffer, write, buffer->instances, size, true);
 
   $(pass, uploadBuffer,
     &(SDL_GPUTransferBufferLocation) { .transfer_buffer = module.transferBuffer->buffer },

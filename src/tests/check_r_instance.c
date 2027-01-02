@@ -168,9 +168,9 @@ START_TEST(check_R_AddInstancedEntity) {
   RenderModel *model = Test_Model(&mesh);
 
   const RenderInstance placements[] = {
-    { .origin = MakeVec3(0.f, 0.f, 0.f), .angles = MakeVec3(30.f, 70.f, 15.f), .scale = 1.f, .color = Vec4_One() },
-    { .origin = MakeVec3(1000.f, 0.f, 0.f), .angles = MakeVec3(0.f, 200.f, 0.f), .scale = 2.f, .color = Vec4_One() },
-    { .origin = MakeVec3(0.f, -500.f, 300.f), .angles = MakeVec3(-45.f, 10.f, 80.f), .scale = .5f, .color = Vec4_One() },
+    { .origin = MakeVec3(0.f, 0.f, 0.f), .angles = MakeVec3(30.f, 70.f, 15.f), .scale = 1.f, .color = MakeColor32(255, 255, 255, 255) },
+    { .origin = MakeVec3(1000.f, 0.f, 0.f), .angles = MakeVec3(0.f, 200.f, 0.f), .scale = 2.f, .color = MakeColor32(255, 255, 255, 255) },
+    { .origin = MakeVec3(0.f, -500.f, 300.f), .angles = MakeVec3(-45.f, 10.f, 80.f), .scale = .5f, .color = MakeColor32(255, 255, 255, 255) },
   };
 
   RenderInstanceBuffer *buffer = Test_Buffer(placements, lengthof(placements));
@@ -353,8 +353,8 @@ START_TEST(check_R_AddEntityLod) {
 
   // instances draw each their own level, of the one buffer: an entry for each version in range
   const RenderInstance placements[] = {
-    { .origin = MakeVec3(0.f, 0.f, 0.f), .scale = 1.f, .color = Vec4_One() },
-    { .origin = MakeVec3(300.f, 0.f, 0.f), .scale = 1.f, .color = Vec4_One() },
+    { .origin = MakeVec3(0.f, 0.f, 0.f), .scale = 1.f, .color = MakeColor32(255, 255, 255, 255) },
+    { .origin = MakeVec3(300.f, 0.f, 0.f), .scale = 1.f, .color = MakeColor32(255, 255, 255, 255) },
   };
   RenderInstanceBuffer *buffer = Test_Buffer(placements, lengthof(placements));
   RenderEntity group = { .model = model, .instances = buffer, .color = Vec4_One() };
@@ -617,8 +617,8 @@ START_TEST(check_R_AddEntityHorizon) {
 
   // the instances of one entity, all of them past it
   const RenderInstance placements[] = {
-    { .origin = MakeVec3(9000.f, 0.f, 0.f), .scale = 1.f, .color = Vec4_One() },
-    { .origin = MakeVec3(9500.f, 500.f, 0.f), .scale = 1.f, .color = Vec4_One() },
+    { .origin = MakeVec3(9000.f, 0.f, 0.f), .scale = 1.f, .color = MakeColor32(255, 255, 255, 255) },
+    { .origin = MakeVec3(9500.f, 500.f, 0.f), .scale = 1.f, .color = MakeColor32(255, 255, 255, 255) },
   };
   RenderEntity instanced = ent;
   instanced.instances = Test_Buffer(placements, lengthof(placements));
@@ -692,8 +692,8 @@ START_TEST(check_R_InstanceShadowHash) {
   RenderModel *model = Test_Model(&mesh);
 
   const RenderInstance placements[] = {
-    { .origin = MakeVec3(0.f, 0.f, 0.f), .scale = 1.f, .color = Vec4_One() },
-    { .origin = MakeVec3(100.f, 0.f, 0.f), .scale = 1.f, .color = Vec4_One() },
+    { .origin = MakeVec3(0.f, 0.f, 0.f), .scale = 1.f, .color = MakeColor32(255, 255, 255, 255) },
+    { .origin = MakeVec3(100.f, 0.f, 0.f), .scale = 1.f, .color = MakeColor32(255, 255, 255, 255) },
   };
 
   RenderInstanceBuffer *a = Test_Buffer(placements, lengthof(placements));

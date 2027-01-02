@@ -52,6 +52,15 @@
 #define CG_TERRACES_REACH 32.f
 
 /**
+ * @brief The shades of a terrace's bricks and slates, how much warmer or colder they may be, and the brightest that
+ * makes them, which their group's color holds, as an instance's is no brighter than 1.
+ */
+#define CG_TERRACES_DARKEST .86f
+#define CG_TERRACES_LIGHTEST 1.06f
+#define CG_TERRACES_WARMTH .03f
+#define CG_TERRACES_BRIGHTEST (CG_TERRACES_LIGHTEST * (1.f + CG_TERRACES_WARMTH))
+
+/**
  * @brief The terraces of one model that stand in one cell.
  */
 typedef struct {
@@ -75,14 +84,14 @@ typedef struct {
 static RenderInstance Cg_misc_terraces_instance(const CGameTerrace *t, int32_t index) {
 
   const uint64_t hash = Vegetation_Mix64((uint64_t) index);
-  const float shade = Mixf(.86f, 1.06f, (hash & 0xff) / 255.f);
-  const float warmth = ((hash >> 8 & 0xff) / 255.f - .5f) * .06f;
+  const float shade = Mixf(CG_TERRACES_DARKEST, CG_TERRACES_LIGHTEST, (hash & 0xff) / 255.f);
+  const float warmth = ((hash >> 8 & 0xff) / 255.f - .5f) * 2.f * CG_TERRACES_WARMTH;
 
   return (RenderInstance) {
     .origin = MakeVec3(LittleFloat(t->x), LittleFloat(t->y), LittleFloat(t->z)),
     .angles = MakeVec3(0.f, (uint16_t) LittleShort((int16_t) t->turn) * (360.f / 65536.f), 0.f),
     .scale = 1.f,
-    .color = MakeVec4(shade * (1.f + warmth), shade, shade * (1.f - warmth), 1.f),
+    .color = Cg_InstanceColor(Vec3_Scale(MakeVec3(1.f + warmth, 1.f, 1.f - warmth), shade / CG_TERRACES_BRIGHTEST)),
   };
 }
 
@@ -150,7 +159,7 @@ static void Cg_misc_terraces_build(CGameEntity *self, const CGameTerraces *town)
           .model = models[first->model],
           .scale = 1.f,
           .lerp = 1.f,
-          .color = Vec4_One(),
+          .color = MakeVec4(CG_TERRACES_BRIGHTEST, CG_TERRACES_BRIGHTEST, CG_TERRACES_BRIGHTEST, 1.f),
           .instances = cgi.CreateInstanceBuffer(instances, next - i),
         },
         .bounds = bounds,
