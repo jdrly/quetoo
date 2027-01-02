@@ -216,18 +216,21 @@ def turn_of(along, away):
   return int(round(way / (2 * math.pi) * 65536)) % 65536
 
 
-def records(rows, shed_list, stood=()):
-  """The list's records of the rows and sheds, and of the docks' buildings after them."""
+def records(rows, shed_list, stood=(), lead=()):
+  """The list's records of the rows and sheds, and of the docks' buildings after them. The models named in `lead` come first in the list, ahead of the designs':
+  the client game draws its groups in the list's order, and stops at the view's limit, so the large buildings, of which few stand in view, are put before
+  the many terraces' yards."""
   out = []
+  off = len(lead)
   for row in rows:
     design = DESIGNS.index((row["houses"], row["storeys"]))
-    near = model_names().index(("near" if row["yard"] else "stacks") + str(design))
+    near = off + model_names().index(("near" if row["yard"] else "stacks") + str(design))
     x, y = at(row, row["houses"] * HOUSE / 2, DEPTH / 2)
-    out.append((x, y, row["low"], turn_of(row["along"], row["away"]), design, near))
-  shed = model_names().index("shed")
+    out.append((x, y, row["low"], turn_of(row["along"], row["away"]), off + design, near))
+  shed = off + model_names().index("shed")
   for x, y, z, along in shed_list:
     out.append((x, y, z, turn_of(along, (-along[1], along[0])), shed, NONE))
-  names = model_names() + docksfu.model_names()
+  names = list(lead)
   for kind, x, y, z, turn, _, _ in stood:
     out.append((x, y, z, turn, names.index(docksfu.models()[kind]["far"]), names.index(docksfu.models()[kind]["near"])))
   return out
@@ -889,8 +892,9 @@ def build(entities, terrain, city, list_path, models, within=None, seed=1916, jo
       trial["fields"] = water_of(terrain, entities)
   aims = civicfu.targets(civicfu.read(civic), seed) if civic else None
   rows, held, stood = place(entities, terrain, city, within, seed, jobs, railways.strips(rails, LondonError) if rails else (), trial, aims)
-  names = write_models(models, seed) + (docksfu.model_names() if docks or civic else [])
-  write_list(list_path, names, records(rows, held, stood))
+  lead = docksfu.model_names() if docks or civic else []
+  names = lead + write_models(models, seed)
+  write_list(list_path, names, records(rows, held, stood, lead))
   entities.append(Entity({"classname": "misc_terraces", "list": full[full.index("/charts/") + 1:], "origin": "0 0 1000"}))
   if stood:
     entities.append(solids(stood))
