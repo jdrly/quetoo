@@ -957,7 +957,7 @@ const CGameClientInfo *Cg_ClientSoundInfo(const ClientEntity *ent) {
     return NULL;
   }
 
-  if (forceSkinSounds && ent != cgi.client->entity && IS_MESH_MODEL(cgameState.forceSkin.head) &&
+  if (forceSkinSounds && ent != Cg_Self() && IS_MESH_MODEL(cgameState.forceSkin.head) &&
       IS_MESH_MODEL(cgameState.forceSkin.torso) && IS_MESH_MODEL(cgameState.forceSkin.legs)) {
     return &cgameState.forceSkin;
   }
