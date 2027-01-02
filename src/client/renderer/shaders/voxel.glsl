@@ -119,8 +119,8 @@ float voxelOcclusion(in vec3 texcoord) {
 }
 
 /**
- * @brief Samples voxel sky exposure.
+ * @brief Samples voxel sky exposure, from 0, shut from the sky, to 1, open to it.
  */
 float voxelExposure(in vec3 texcoord) {
-  return max(0.25, texture(textureVoxelOcclusion, texcoord).g);
+  return texture(textureVoxelOcclusion, texcoord).g;
 }

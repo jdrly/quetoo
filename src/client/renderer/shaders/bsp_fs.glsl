@@ -330,7 +330,7 @@ void main(void) {
 
     // metal mirrors the sky
     if (bool(material.surface & SURF_METAL)) {
-      outColor.rgb = skyReflected(outColor.rgb, fragment, voxelOcclusion(vertex.voxel));
+      outColor.rgb = skyReflected(outColor.rgb, fragment, voxelOcclusion(vertex.voxel), voxelExposure(vertex.voxel));
     }
 
     const float fog = fogFactor(fragment.viewDist, vertex.modelPosition);
