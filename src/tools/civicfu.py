@@ -20,6 +20,7 @@ REACH = 160.0  # how far from its target a block may stand, in metres
 SIDE = 3.0  # the room about a block that no terrace takes
 SHORTEST = 30.0  # the shortest stretch of a street that a block stands along
 STEP = 4.0  # how far along a street each try moves
+FRONT = 2.0  # how much of the street's edge in front of a block must be free
 APART = 70.0  # the nearest that two targets of a place are to each other
 
 
@@ -33,6 +34,13 @@ def read(path):
       if kind not in known:
         raise ValueError(f"{path}: {place['name']} names a building that the set has not: {kind}")
   return places
+
+
+def variant(kind, rng):
+  """One of the designs of a kind: `bank`, `bank-b` or `bank-c`."""
+  known = docksfu.models()
+  options = [k for k in sorted(known) if k == kind or (k.startswith(kind + "-") and len(k) == len(kind) + 2)]
+  return rng.choice(options)
 
 
 def targets(places, seed):
@@ -65,7 +73,7 @@ def stand(grid, ground, segments, aims, bounds, rng):
     if not (bounds[0] <= tx < bounds[2] and bounds[1] <= ty < bounds[3]):
       continue
     near = [s for s in segments if _near(s, tx, ty, REACH + 40)]
-    tried = [name] + [k for k in ("bank", "government", "museum", "gothic-block", "hotel-de-ville") if k != name]
+    tried = [variant(name, rng)] + [variant(k, rng) for k in ("bank", "government", "museum", "gothic-block", "hotel-de-ville") if k != name]
     for kind in tried:
       best = None
       bx0, by0, bx1, by1 = kinds[kind]["box"]
@@ -83,13 +91,13 @@ def stand(grid, ground, segments, aims, bounds, rng):
               d = m.dist(centre, (tx, ty))
               if d > REACH or (best is not None and d >= best[0]):
                 continue
-              if grid.clear((start[0] - along[0] * SIDE, start[1] - along[1] * SIDE), along, away, long + 2 * SIDE, depth + SIDE):
-                best = (d, start, along, away)
+              if grid.clear((start[0] - along[0] * SIDE - away[0] * FRONT, start[1] - along[1] * SIDE - away[1] * FRONT), along, away, long + 2 * SIDE, depth + SIDE + FRONT):
+                best = (d, start, along, away, setback)
                 break
             t += STEP
       if best is None:
         continue
-      _, start, along, away = best
+      _, start, along, away, setback = best
       turn = londonfu.turn_of(along, away)
       way = turn / 65536.0 * 2 * m.pi
       ex, ey = m.cos(way), m.sin(way)
@@ -104,7 +112,7 @@ def stand(grid, ground, segments, aims, bounds, rng):
       low = ground.highest(corners)
       if low is None:
         continue
-      grid.take((start[0] - along[0] * SIDE, start[1] - along[1] * SIDE), along, away, long + 2 * SIDE, depth + SIDE)
+      grid.take((start[0] - along[0] * SIDE - away[0] * setback, start[1] - along[1] * SIDE - away[1] * setback), along, away, long + 2 * SIDE, depth + SIDE + setback)  # out to the street's middle: a forecourt, no terrace in front
       rects = [[world(r[0], r[1]), world(r[2], r[1]), world(r[2], r[3]), world(r[0], r[3])] for r in kinds[kind]["rects"]]
       out.append((kind, ox, oy, low, turn, way, rects))
       break
