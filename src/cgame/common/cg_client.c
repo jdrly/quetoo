@@ -535,6 +535,8 @@ void Cg_LoadClient(CGameClientInfo *ci, const char *s) {
   }
 }
 
+static bool forceSkinSounds;
+
 /**
  * @brief Load all client info strings from the server.
  */
@@ -574,9 +576,13 @@ void Cg_LoadClients(void) {
   }
 
   memset(&cgameState.forceSkin, 0, sizeof(cgameState.forceSkin));
+  forceSkinSounds = false;
 
   if (*cg_forceSkin->string) {
     Cg_LoadClient(&cgameState.forceSkin, va("-1\\newbie\\%s\\default\\default\\default\\default", cg_forceSkin->string));
+
+    // Cg_LoadClient falls back to a default model or skin if the requested one is missing.
+    forceSkinSounds = !Str_Compare(cg_forceSkin->string, va("%s/%s", cgameState.forceSkin.model, cgameState.forceSkin.skin));
   }
 }
 
@@ -940,6 +946,24 @@ static CGameClientInfo *Cg_ClientInfo_Common(const ClientEntity *ent) {
 }
 
 CGameClientInfoHook Cg_ClientInfo = Cg_ClientInfo_Common;
+
+/**
+ * @brief The client model whose sounds this entity plays.
+ */
+const CGameClientInfo *Cg_ClientSoundInfo(const ClientEntity *ent) {
+  const CGameClientInfo *info = Cg_ClientInfo(ent);
+
+  if (!*info->model || !IS_MESH_MODEL(info->torso)) {
+    return NULL;
+  }
+
+  if (forceSkinSounds && ent != cgi.client->entity && IS_MESH_MODEL(cgameState.forceSkin.head) &&
+      IS_MESH_MODEL(cgameState.forceSkin.torso) && IS_MESH_MODEL(cgameState.forceSkin.legs)) {
+    return &cgameState.forceSkin;
+  }
+
+  return info;
+}
 
 /**
  * @brief Adds the numerous render entities which comprise a given client (player)

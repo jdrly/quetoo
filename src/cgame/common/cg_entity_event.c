@@ -299,9 +299,9 @@ static void Cg_DrownEffect(ClientEntity *ent) {
  */
 static SoundSample *Cg_ClientModelSample(const ClientEntity *ent, const char *name) {
 
-  const CGameClientInfo *info = Cg_ClientInfo(ent);
+  const CGameClientInfo *info = Cg_ClientSoundInfo(ent);
 
-  if (!*info->model) {
+  if (!info) {
     return NULL;
   }
 

@@ -67,8 +67,8 @@ void Cg_ParseSound(void) {
     } else {
       play.origin = ent->current.origin;
       if (play.sample && play.sample->media.name[0] == '*') {
-        const CGameClientInfo *info = Cg_ClientInfo(ent);
-        if (IS_MESH_MODEL(info->torso)) {
+        const CGameClientInfo *info = Cg_ClientSoundInfo(ent);
+        if (info) {
           play.sample = cgi.LoadClientModelSample(info->model, info->torso->mesh->sounds, play.sample->media.name);
         } else {
           Cg_Warn("No client info for sound %s for entity %d\n", play.sample->media.name, number);

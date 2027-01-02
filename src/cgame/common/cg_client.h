@@ -53,6 +53,7 @@ bool Cg_LoadModelSkin(const char *path, CGameModelSkin *skin);
 void Cg_ApplyModelSkin(const CGameModelSkin *skin, RenderEntity *e);
 void Cg_LoadClient(CGameClientInfo *ci, const char *s);
 void Cg_LoadClients(void);
+const CGameClientInfo *Cg_ClientSoundInfo(const ClientEntity *ent);
 void Cg_SkinAutocomplete_f(const uint32_t argi, List *matches);
 void Cg_ClientRagdoll(ClientEntity *ent);
 void Cg_Animate(const RenderModel *model, ClientEntityAnimation *a, RenderEntity *e);
