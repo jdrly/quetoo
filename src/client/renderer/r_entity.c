@@ -162,29 +162,6 @@ static void R_ApplyMeshLod(RenderEntity *e, const RenderEntity *ent, int32_t lev
 }
 
 /**
- * @return Whether the view has no room for an entity of the model, which is then not drawn: of that, the first time
- * in a level, it warns, as whatever is added last goes missing, and nothing else shows why.
- */
-static bool R_ViewIsFull(const RenderView *view, const RenderModel *model) {
-
-  static const RenderModel *world;
-  static bool warned;
-
-  if (view->numEntities < MAX_VIEW_ENTITIES) {
-    return false;
-  }
-
-  if (!warned || world != renderModels.world) {
-    Com_Warn("The view is full at %d entities: %s, and more, are not drawn\n", MAX_VIEW_ENTITIES, model ? model->media.name : "NULL");
-
-    world = renderModels.world;
-    warned = true;
-  }
-
-  return true;
-}
-
-/**
  * @brief Adds an entity with a buffer of instances to the view as an entry that draws one model, and
  * returns it. The entity's own origin, angles and scale are ignored, and its model is placed by the
  * instances alone; it is culled as a whole, by the bounds of them all.
@@ -197,7 +174,8 @@ static bool R_ViewIsFull(const RenderView *view, const RenderModel *model) {
 static RenderEntity *R_AddInstancedEntry(RenderView *view, const RenderEntity *ent, const RenderModel *model,
                                          float fadeDistance, float lodDistance, int32_t effects) {
 
-  if (R_ViewIsFull(view, model)) {
+  if (view->numEntities == MAX_VIEW_ENTITIES) {
+    Com_Debug(DEBUG_RENDERER, "MAX_VIEW_ENTITIES\n");
     return NULL;
   }
 
@@ -369,7 +347,8 @@ RenderEntity *R_AddEntity(RenderView *view, const RenderEntity *ent) {
   const int32_t drawn = Mini(level, numLods), next = Mini(level + 1, numLods);
   const bool swaps = lod > 0.f && drawn != next;
 
-  if (R_ViewIsFull(view, ent->model)) {
+  if (view->numEntities == MAX_VIEW_ENTITIES) {
+    Com_Debug(DEBUG_RENDERER, "MAX_VIEW_ENTITIES\n");
     return NULL;
   }
 
@@ -414,7 +393,7 @@ RenderEntity *R_AddEntity(RenderView *view, const RenderEntity *ent) {
 
   view->numEntities++;
 
-  if (swaps && !R_ViewIsFull(view, ent->model)) {
+  if (swaps && view->numEntities < MAX_VIEW_ENTITIES) {
 
     // across the fade, the next level is drawn with the pixels that this leaves, by a negative dissolve,
     // which `mesh_fs` reads so, and is the one that casts the shadow
