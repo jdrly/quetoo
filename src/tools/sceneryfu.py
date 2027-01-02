@@ -102,7 +102,17 @@ class Ground:
     return best
 
   def lowest(self, outline):
-    """The lowest ground under a convex outline, its corners counterclockwise; None if there is none.
+    """The lowest ground under a convex outline, its corners counterclockwise; None if there is none."""
+    heights = self._heights(outline)
+    return min(heights) if heights else None
+
+  def highest(self, outline):
+    """The highest ground under a convex outline, as `lowest` finds the lowest: a brush's top is highest where it is lowest, at a corner of the overlap."""
+    heights = self._heights(outline)
+    return max(heights) if heights else None
+
+  def _heights(self, outline):
+    """The ground's height at each point where its extremes under a convex outline can lie.
 
     A brush's top is lowest at a corner of where the brush and the outline overlap: a corner of either, or
     where an upright side of the brush crosses an edge of the outline. So this is exact for brushes of
@@ -137,7 +147,7 @@ class Ground:
               if inside(x, y):
                 points.append((x, y))
     heights = [hit[0] for hit in (self.at(x, y) for x, y in points) if hit]
-    return min(heights) if heights else None
+    return heights
 
 
 # how often each kind of building is drawn, in a village and in the countryside. A kind that the manifest

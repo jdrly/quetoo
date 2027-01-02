@@ -164,7 +164,7 @@ def stand(grid, ground, rng, fields, square, strips=(), roads=None, works=None):
       if front is None or distance[front].min() < QUAY:
         continue
       corners = [world(bx0, by0), world(bx1, by0), world(bx1, by1), world(bx0, by1)]
-      low = ground.lowest(corners)
+      low = ground.highest(corners)  # a building stands on the highest of its ground, not half buried where the ground rises along its wall
       if low is None:
         continue
       grid.take(start, (ex, ey), (fx, fy), length, depth)
